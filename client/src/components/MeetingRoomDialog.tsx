@@ -405,9 +405,6 @@ export default function MeetingRoomDialog({ users = [] }: Props) {
       currentConfigs.push({ roomId: targetRoomId, roomName: targetRoomName, maxUsers: val })
     }
 
-    dispatch(updateRoomMaxUsers({ roomId: targetRoomId, roomName: targetRoomName, maxUsers: val }))
-    setEditingCapacityRoomId(null)
-
     if (roomId) {
       try {
         const res = await fetch(`/api/workspaces/${roomId}/meeting-rooms-config`, {
@@ -415,12 +412,21 @@ export default function MeetingRoomDialog({ users = [] }: Props) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ meetingRooms: currentConfigs }),
         })
-        if (res.ok) {
+        const data = await res.json()
+        if (res.ok && data.success) {
+          dispatch(updateRoomMaxUsers({ roomId: targetRoomId, roomName: targetRoomName, maxUsers: val }))
+          setEditingCapacityRoomId(null)
           dispatch(setSuccessNotice(`Đã cập nhật số người tối đa cho ${targetRoomName}: ${val} người`))
+        } else {
+          dispatch(setErrorNotice(data.message || 'Không thể cập nhật sức chứa phòng họp'))
         }
       } catch (err) {
         console.error(err)
+        dispatch(setErrorNotice('Lỗi kết nối khi cập nhật phòng họp'))
       }
+    } else {
+      dispatch(updateRoomMaxUsers({ roomId: targetRoomId, roomName: targetRoomName, maxUsers: val }))
+      setEditingCapacityRoomId(null)
     }
   }
 

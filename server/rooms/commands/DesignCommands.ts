@@ -5,7 +5,7 @@ import { Message } from '../../../types/Messages'
 import { RoomState } from '../schema/RoomState'
 import { FurnitureState } from '../schema/FurnitureState'
 import { Computer, Whiteboard } from '../schema/OfficeState'
-import { updateWorkspace, StoredRoomLayout, StoredFurnitureItem } from '../../data/workspaceStorage'
+import { updateWorkspace, getWorkspaceById, StoredRoomLayout, StoredFurnitureItem } from '../../data/workspaceStorage'
 
 export function persistWorkspaceDesign(roomInstance: any) {
   try {
@@ -198,6 +198,20 @@ export class UpdateRoomCommand extends Command<
 
 export class RemoveRoomCommand extends Command<IOfficeState, { client: Client; id: string }> {
   execute(data: { client: Client; id: string }) {
+    const roomId = (this.room as any)?.roomId || (this.room as any)?.id
+    if (roomId) {
+      const ws = getWorkspaceById(roomId)
+      const now = Date.now()
+      const activeBooking = (ws?.meetingBookings || []).find(
+        (b) => b.roomId === data.id && b.endTimestamp > now
+      )
+      if (activeBooking) {
+        data.client.send(Message.DESIGN_ERROR, {
+          message: `Không thể xóa phòng "${activeBooking.roomName}" vì đang có lịch đặt họp (${activeBooking.date} ${activeBooking.startTime} - ${activeBooking.endTime}).`,
+        })
+        return
+      }
+    }
     this.room.state.mapRooms.delete(data.id)
     persistWorkspaceDesign(this.room)
   }

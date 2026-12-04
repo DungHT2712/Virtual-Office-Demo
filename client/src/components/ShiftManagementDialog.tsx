@@ -635,10 +635,6 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
   const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null)
   const [saUserIds, setSaUserIds] = useState<string[]>([])
   const [saWorkShiftId, setSaWorkShiftId] = useState('')
-  const [saIsFlexible, setSaIsFlexible] = useState(false)
-  const [saShiftTypeId, setSaShiftTypeId] = useState('')
-  const [saHolidayTypeId, setSaHolidayTypeId] = useState('')
-  const [saWorkingDays, setSaWorkingDays] = useState<number[]>([1, 2, 3, 4, 5])
   const [saStartDate, setSaStartDate] = useState(todayStr)
   const [saEndDate, setSaEndDate] = useState(() => {
     const d = new Date()
@@ -647,30 +643,20 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
   })
   const [saNote, setSaNote] = useState('')
 
+  const selectedAssignmentWorkShift = useMemo(
+    () => workShifts.find((w) => w.id === saWorkShiftId),
+    [workShifts, saWorkShiftId]
+  )
+
   const resetAssignmentForm = () => {
     setEditingAssignmentId(null)
     setSaUserIds([])
     setSaWorkShiftId('')
-    setSaIsFlexible(false)
-    setSaShiftTypeId('')
-    setSaHolidayTypeId('')
-    setSaWorkingDays([1, 2, 3, 4, 5])
     setSaStartDate(toLocalDateString())
     const d = new Date()
     d.setDate(d.getDate() + 30)
     setSaEndDate(toLocalDateString(d))
     setSaNote('')
-  }
-
-  const handleSelectWorkShiftForAssignment = (wsId: string) => {
-    setSaWorkShiftId(wsId)
-    const found = workShifts.find((w) => w.id === wsId)
-    if (found) {
-      setSaIsFlexible(found.isFlexible)
-      setSaShiftTypeId(found.isFlexible ? '' : found.shiftTypeId || '')
-      setSaHolidayTypeId(found.holidayTypeId || '')
-      setSaWorkingDays(found.workingDays || [1, 2, 3, 4, 5])
-    }
   }
 
   const handleSaveAssignment = async () => {
@@ -679,8 +665,8 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
       notifyError('Vui lòng chọn ít nhất một nhân viên để phân ca!')
       return
     }
-    if (!saIsFlexible && !saShiftTypeId) {
-      notifyError('Vui lòng chọn loại ca làm hoặc chọn chế độ chấm công tự do!')
+    if (!selectedAssignmentWorkShift) {
+      notifyError('Vui lòng chọn ca làm để gán cho nhân viên!')
       return
     }
     if (!saStartDate || !saEndDate || saStartDate > saEndDate) {
@@ -700,11 +686,13 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
           id: editingAssignmentId || undefined,
           userIds: saUserIds,
           userNames: selectedNames,
-          workShiftId: saWorkShiftId || undefined,
-          isFlexible: saIsFlexible,
-          shiftTypeId: saIsFlexible ? undefined : saShiftTypeId,
-          holidayTypeId: saHolidayTypeId || undefined,
-          workingDays: saWorkingDays,
+          workShiftId: selectedAssignmentWorkShift.id,
+          isFlexible: selectedAssignmentWorkShift.isFlexible,
+          shiftTypeId: selectedAssignmentWorkShift.isFlexible
+            ? undefined
+            : selectedAssignmentWorkShift.shiftTypeId,
+          holidayTypeId: selectedAssignmentWorkShift.holidayTypeId || undefined,
+          workingDays: selectedAssignmentWorkShift.workingDays,
           startDate: saStartDate,
           endDate: saEndDate,
           note: saNote.trim(),
@@ -1609,41 +1597,29 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                 </FormControl>
 
                 <FormControl size="small" fullWidth sx={darkInputSx}>
-                  <InputLabel>Chọn Ca làm (hoặc tùy chọn bên dưới)</InputLabel>
+                  <InputLabel>Chọn Ca làm</InputLabel>
                   <Select
                     value={saWorkShiftId}
-                    label="Chọn Ca làm (hoặc tùy chọn bên dưới)"
-                    onChange={(e) => handleSelectWorkShiftForAssignment(e.target.value)}
+                    label="Chọn Ca làm"
+                    onChange={(e) => setSaWorkShiftId(e.target.value)}
                     MenuProps={darkMenuProps}
                   >
-                    <MenuItem value="">Tùy chọn trực tiếp loại ca làm</MenuItem>
-                    {workShifts.map((ws) => (
-                      <MenuItem key={ws.id} value={ws.id}>
-                        {ws.name} {ws.isFlexible ? '(Tự do)' : ''}
+                    {workShifts.length === 0 ? (
+                      <MenuItem value="" disabled>
+                        Chưa có ca làm nào — hãy tạo ở tab Ca làm
                       </MenuItem>
-                    ))}
+                    ) : (
+                      workShifts.map((ws) => (
+                        <MenuItem key={ws.id} value={ws.id}>
+                          {ws.name} {ws.isFlexible ? '(Chấm công tự do)' : ''}
+                        </MenuItem>
+                      ))
+                    )}
                   </Select>
                 </FormControl>
               </FormGrid>
 
-              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={saIsFlexible}
-                      onChange={(e) => {
-                        setSaIsFlexible(e.target.checked)
-                        if (e.target.checked) setSaShiftTypeId('')
-                      }}
-                      sx={{ color: '#a855f7', '&.Mui-checked': { color: '#a855f7' } }}
-                    />
-                  }
-                  label={
-                    <span style={{ fontSize: 12.5, color: '#e9d5ff', fontWeight: 600 }}>
-                      Ca chấm công tự do
-                    </span>
-                  }
-                />
+              <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
                   <Button
                     size="small"
@@ -1662,42 +1638,100 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                     </Button>
                   )}
                 </div>
+                {workShifts.length === 0 && (
+                  <Button
+                    size="small"
+                    onClick={() => dispatch(setShiftActiveTab(2))}
+                    sx={{ fontSize: 11, color: '#34d399', textTransform: 'none' }}
+                  >
+                    + Đi tới tạo Ca làm
+                  </Button>
+                )}
               </div>
 
-              <FormGrid $cols={2} style={{ marginTop: 8 }}>
-                <FormControl size="small" fullWidth disabled={saIsFlexible} sx={darkInputSx}>
-                  <InputLabel>Loại ca làm {saIsFlexible ? '(Chấm công tự do)' : ''}</InputLabel>
-                  <Select
-                    value={saShiftTypeId}
-                    label={`Loại ca làm ${saIsFlexible ? '(Chấm công tự do)' : ''}`}
-                    onChange={(e) => setSaShiftTypeId(e.target.value)}
-                    MenuProps={darkMenuProps}
-                  >
-                    {shiftTypes.map((st) => (
-                      <MenuItem key={st.id} value={st.id}>
-                        {st.name} ({st.startTime} - {st.endTime})
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
+              {/* Thông tin ca làm ở chế độ chỉ đọc (Read-only) */}
+              {(() => {
+                const roShiftType =
+                  selectedAssignmentWorkShift && !selectedAssignmentWorkShift.isFlexible && selectedAssignmentWorkShift.shiftTypeId
+                    ? shiftTypes.find((st) => st.id === selectedAssignmentWorkShift.shiftTypeId)
+                    : undefined
+                const roHolidayType =
+                  selectedAssignmentWorkShift && selectedAssignmentWorkShift.holidayTypeId
+                    ? holidayTypes.find((ht) => ht.id === selectedAssignmentWorkShift.holidayTypeId)
+                    : undefined
+                const roShiftTypeText = !selectedAssignmentWorkShift
+                  ? '— Chưa chọn ca làm —'
+                  : selectedAssignmentWorkShift.isFlexible
+                  ? 'Chấm công tự do (Không theo loại ca cố định)'
+                  : roShiftType
+                  ? `${roShiftType.name} (${roShiftType.startTime} - ${roShiftType.endTime})`
+                  : 'Loại ca làm không tồn tại'
+                const roHolidayText = !selectedAssignmentWorkShift
+                  ? '— Chưa chọn ca làm —'
+                  : roHolidayType
+                  ? `${roHolidayType.name} (${roHolidayType.dates.length} ngày)`
+                  : 'Không áp dụng'
+                const roWorkingDays = selectedAssignmentWorkShift?.workingDays || []
 
-                <FormControl size="small" fullWidth sx={darkInputSx}>
-                  <InputLabel>Loại ngày nghỉ</InputLabel>
-                  <Select
-                    value={saHolidayTypeId}
-                    label="Loại ngày nghỉ"
-                    onChange={(e) => setSaHolidayTypeId(e.target.value)}
-                    MenuProps={darkMenuProps}
+                return (
+                  <div
+                    style={{
+                      marginTop: 10,
+                      padding: '10px 12px',
+                      borderRadius: 10,
+                      background: 'rgba(15, 23, 42, 0.5)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                    }}
                   >
-                    <MenuItem value="">Không áp dụng</MenuItem>
-                    {holidayTypes.map((ht) => (
-                      <MenuItem key={ht.id} value={ht.id}>
-                        {ht.name} ({ht.dates.length} ngày)
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </FormGrid>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 8 }}>
+                      Thông tin ca làm (Chỉ đọc)
+                    </div>
+                    <FormGrid $cols={2}>
+                      <TextField
+                        label="Loại ca làm / Chế độ chấm công"
+                        size="small"
+                        value={roShiftTypeText}
+                        InputProps={{ readOnly: true }}
+                        disabled
+                        sx={darkInputSx}
+                      />
+                      <TextField
+                        label="Loại ngày nghỉ"
+                        size="small"
+                        value={roHolidayText}
+                        InputProps={{ readOnly: true }}
+                        disabled
+                        sx={darkInputSx}
+                      />
+                    </FormGrid>
+                    <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
+                      <span style={{ fontSize: 11.5, color: '#94a3b8', marginRight: 4 }}>Ngày làm trong tuần:</span>
+                      {selectedAssignmentWorkShift ? (
+                        WEEKDAY_LABELS.map((wd) => {
+                          const active = roWorkingDays.includes(wd.value)
+                          return (
+                            <Chip
+                              key={wd.value}
+                              size="small"
+                              label={wd.short}
+                              sx={{
+                                height: 22,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                bgcolor: active ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                                color: active ? '#6ee7b7' : '#475569',
+                                border: active ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(255, 255, 255, 0.08)',
+                              }}
+                            />
+                          )
+                        })
+                      ) : (
+                        <span style={{ fontSize: 11.5, color: '#64748b' }}>—</span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
 
               <FormGrid $cols={3} style={{ marginTop: 12 }}>
                 <TextField
@@ -1727,25 +1761,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                 />
               </FormGrid>
 
-              <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, color: '#94a3b8', marginRight: 4 }}>Ngày làm:</span>
-                  {WEEKDAY_LABELS.map((wd) => (
-                    <WeekdayBtn
-                      key={wd.value}
-                      type="button"
-                      $active={saWorkingDays.includes(wd.value)}
-                      onClick={() =>
-                        setSaWorkingDays((prev) =>
-                          prev.includes(wd.value) ? prev.filter((d) => d !== wd.value) : [...prev, wd.value]
-                        )
-                      }
-                    >
-                      {wd.short}
-                    </WeekdayBtn>
-                  ))}
-                </div>
-
+              <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
                 <Button
                   variant="contained"
                   startIcon={editingAssignmentId ? <SaveIcon /> : <AddCircleOutlineIcon />}
@@ -1841,10 +1857,6 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                               setEditingAssignmentId(sa.id)
                               setSaUserIds(sa.userIds || [])
                               setSaWorkShiftId(sa.workShiftId || '')
-                              setSaIsFlexible(Boolean(sa.isFlexible))
-                              setSaShiftTypeId(sa.shiftTypeId || '')
-                              setSaHolidayTypeId(sa.holidayTypeId || '')
-                              setSaWorkingDays(sa.workingDays || [1, 2, 3, 4, 5])
                               setSaStartDate(sa.startDate)
                               setSaEndDate(sa.endDate)
                               setSaNote(sa.note || '')

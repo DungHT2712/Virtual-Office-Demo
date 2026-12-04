@@ -1,11 +1,14 @@
 export interface CompanyDepartment {
+  /** @primaryKey */
   id: string
   name: string
+  /** @foreignKey -> CompanyDepartment.id */
   parentId?: string
   head?: string
 }
 
 export interface WorkspaceCompany {
+  /** @primaryKey */
   id?: string
   name: string
   abbr?: string
@@ -17,19 +20,23 @@ export interface WorkspaceCompany {
 }
 
 export interface WorkspaceUser {
+  /** @primaryKey */
   id: string
   name: string
   username: string
   password?: string
   email?: string
+  /** @foreignKey -> CompanyDepartment.id */
   departmentId?: string
   role?: string
   status?: 'active' | 'disabled'
 }
 
 export interface CompanyWorkspaceConfig {
+  /** @foreignKey -> WorkspaceCompany.id */
   companyId?: string
   companyName: string
+  /** @foreignKey -> CompanyDepartment.id */
   departmentId?: string
   departmentName?: string
   requireLogin: boolean
@@ -79,12 +86,17 @@ export const DEFAULT_WORKSPACE_CONFIG: CompanyWorkspaceConfig = {
 export const DEFAULT_COMPANY: WorkspaceCompany = DEFAULT_COMPANIES[0]
 
 export interface WorkspaceProject {
+  /** @primaryKey */
   id: string
   name: string
   code?: string
   status: 'Open' | 'Completed' | 'Cancelled' | 'On Hold'
   priority?: 'Low' | 'Medium' | 'High' | 'Urgent'
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  /** @foreignKey -> CompanyDepartment.id */
   departmentId?: string
+  /** @foreignKey -> WorkspaceUser.id */
   managerId?: string
   managerName?: string
   startDate?: string
@@ -94,10 +106,15 @@ export interface WorkspaceProject {
 }
 
 export interface WorkspaceTask {
+  /** @primaryKey */
   id: string
   title: string
+  /** @foreignKey -> WorkspaceProject.id */
   projectId?: string
   projectName?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  /** @foreignKey -> WorkspaceUser.id */
   assigneeId?: string
   assigneeName?: string
   status: 'Open' | 'Working' | 'Pending Review' | 'Completed' | 'Cancelled'
@@ -176,20 +193,28 @@ export const DEFAULT_TASKS: WorkspaceTask[] = [
 ]
 
 export interface DocumentType {
+  /** @primaryKey */
   id: string
   name: string
   code?: string
   description?: string
   color?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
 }
 
 export interface WorkspaceDocument {
+  /** @primaryKey */
   id: string
   title: string
+  /** @foreignKey -> DocumentType.id */
   typeId: string
   typeName?: string
+  /** @foreignKey -> WorkspaceProject.id */
   projectId?: string
   projectName?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
   uploadedBy: string
   uploadedAt: number
   fileName: string
@@ -262,18 +287,22 @@ export const DEFAULT_DOCUMENTS: WorkspaceDocument[] = [
 ]
 
 export interface MeetingRoomConfig {
+  /** @primaryKey / @foreignKey -> StoredRoomLayout.id */
   roomId: string
   roomName: string
   maxUsers: number
 }
 
 export interface MeetingBooking {
+  /** @primaryKey */
   id: string
+  /** @foreignKey -> MeetingRoomConfig.roomId */
   roomId: string
   roomName: string
   createdAt: string // format dd/mm/yyyy - h:m:s
   createdAtTimestamp: number
   host: string
+  /** @foreignKey -> WorkspaceUser.id */
   hostId?: string
   reason: string
   date: string // YYYY-MM-DD
@@ -285,6 +314,7 @@ export interface MeetingBooking {
 }
 
 export interface ShiftType {
+  /** @primaryKey */
   id: string
   name: string
   startTime: string // HH:mm
@@ -295,6 +325,7 @@ export interface ShiftType {
 }
 
 export interface HolidayType {
+  /** @primaryKey */
   id: string
   name: string
   dates: string[] // YYYY-MM-DD[]
@@ -304,22 +335,30 @@ export interface HolidayType {
 }
 
 export interface WorkShift {
+  /** @primaryKey */
   id: string
   name: string
   isFlexible: boolean // Chấm công tự do
+  /** @foreignKey -> ShiftType.id */
   shiftTypeId?: string
   workingDays: number[] // 0 = CN, 1 = T2 ... 6 = T7
+  /** @foreignKey -> HolidayType.id */
   holidayTypeId?: string
   createdAt?: number
 }
 
 export interface ShiftAssignment {
+  /** @primaryKey */
   id: string
+  /** @foreignKey -> WorkspaceUser.id[] */
   userIds: string[]
   userNames?: string[]
+  /** @foreignKey -> WorkShift.id */
   workShiftId?: string
   isFlexible: boolean
+  /** @foreignKey -> ShiftType.id */
   shiftTypeId?: string
+  /** @foreignKey -> HolidayType.id */
   holidayTypeId?: string
   workingDays: number[]
   startDate: string // YYYY-MM-DD
@@ -329,11 +368,16 @@ export interface ShiftAssignment {
 }
 
 export interface AttendanceRecord {
+  /** @primaryKey */
   id: string
+  /** @foreignKey -> WorkspaceUser.id */
   userId: string
   userName: string
+  /** @foreignKey -> ShiftAssignment.id */
   assignmentId: string
+  /** @foreignKey -> WorkShift.id */
   workShiftId?: string
+  /** @foreignKey -> ShiftType.id */
   shiftTypeId?: string
   shiftName: string
   isFlexible: boolean

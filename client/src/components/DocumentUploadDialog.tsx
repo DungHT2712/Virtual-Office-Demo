@@ -339,10 +339,12 @@ export default function DocumentUploadDialog({
 
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     setDocList(documents)
-  }, [documents])
+    setErrorMsg('')
+  }, [documents, open])
 
   useEffect(() => {
     setFormUploadedBy(currentUserName)
@@ -494,23 +496,28 @@ export default function DocumentUploadDialog({
 
   const handleSaveAll = async () => {
     setSaving(true)
+    setErrorMsg('')
     try {
-      localStorage.setItem(`skyoffice_docs_${roomId}`, JSON.stringify(docList))
-      await fetch(`/api/workspaces/${roomId}/documents`, {
+      const res = await fetch(`/api/workspaces/${roomId}/documents`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documents: docList }),
       })
-      onSave(docList)
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Không thể lưu Document do ràng buộc dữ liệu.')
+        return
+      }
+      const savedDocs = data.documents || docList
+      localStorage.setItem(`skyoffice_docs_${roomId}`, JSON.stringify(savedDocs))
+      onSave(savedDocs)
       setSaveSuccess(true)
       setTimeout(() => {
         setSaveSuccess(false)
         onClose()
       }, 700)
-    } catch (err) {
-      console.error('Failed to save documents', err)
-      onSave(docList)
-      onClose()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lỗi kết nối khi lưu Document')
     } finally {
       setSaving(false)
     }
@@ -580,6 +587,15 @@ export default function DocumentUploadDialog({
       </HeaderRow>
 
       <DialogContent sx={{ p: 3 }}>
+        {errorMsg && (
+          <Alert
+            severity="error"
+            onClose={() => setErrorMsg('')}
+            sx={{ mb: 2, background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}
+          >
+            {errorMsg}
+          </Alert>
+        )}
         {saveSuccess && (
           <Alert
             icon={<CheckCircleOutlineIcon fontSize="inherit" />}

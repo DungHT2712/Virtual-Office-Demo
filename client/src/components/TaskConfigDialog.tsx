@@ -237,10 +237,12 @@ export default function TaskConfigDialog({
 
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     setTaskList(tasks)
-  }, [tasks])
+    setErrorMsg('')
+  }, [tasks, open])
 
   const handleStartAdd = () => {
     setIsEditing(true)
@@ -337,23 +339,28 @@ export default function TaskConfigDialog({
 
   const handleSaveAll = async () => {
     setSaving(true)
+    setErrorMsg('')
     try {
-      localStorage.setItem(`skyoffice_tasks_${roomId}`, JSON.stringify(taskList))
-      await fetch(`/api/workspaces/${roomId}/tasks`, {
+      const res = await fetch(`/api/workspaces/${roomId}/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tasks: taskList }),
       })
-      onSave(taskList)
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Không thể lưu danh sách Task do ràng buộc dữ liệu.')
+        return
+      }
+      const savedTasks = data.tasks || taskList
+      localStorage.setItem(`skyoffice_tasks_${roomId}`, JSON.stringify(savedTasks))
+      onSave(savedTasks)
       setSaveSuccess(true)
       setTimeout(() => {
         setSaveSuccess(false)
         onClose()
       }, 700)
-    } catch (err) {
-      console.error('Failed to save tasks', err)
-      onSave(taskList)
-      onClose()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lỗi kết nối khi lưu Task')
     } finally {
       setSaving(false)
     }
@@ -426,6 +433,15 @@ export default function TaskConfigDialog({
       </HeaderRow>
 
       <DialogContent sx={{ p: 3 }}>
+        {errorMsg && (
+          <Alert
+            severity="error"
+            onClose={() => setErrorMsg('')}
+            sx={{ mb: 2, background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}
+          >
+            {errorMsg}
+          </Alert>
+        )}
         {saveSuccess && (
           <Alert
             icon={<CheckCircleOutlineIcon fontSize="inherit" />}

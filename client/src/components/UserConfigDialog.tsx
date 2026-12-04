@@ -263,10 +263,12 @@ export default function UserConfigDialog({
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     setUserList(users)
-  }, [users])
+    setErrorMsg('')
+  }, [users, open])
 
   useEffect(() => {
     setMyName(currentUserName)
@@ -392,24 +394,29 @@ export default function UserConfigDialog({
 
   const handleSaveAll = async () => {
     setSaving(true)
+    setErrorMsg('')
     try {
-      localStorage.setItem(`skyoffice_core_users_${roomId}`, JSON.stringify(userList))
-      await fetch(`/api/workspaces/${roomId}/users`, {
+      const res = await fetch(`/api/workspaces/${roomId}/users`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ users: userList }),
       })
-      onSave(userList)
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Không thể lưu danh sách người dùng do ràng buộc dữ liệu.')
+        return
+      }
+      const savedUsers = data.users || userList
+      localStorage.setItem(`skyoffice_core_users_${roomId}`, JSON.stringify(savedUsers))
+      onSave(savedUsers)
       setStatusMsg('Đã lưu cấu hình người dùng Workspace thành công!')
       setSaveSuccess(true)
       setTimeout(() => {
         setSaveSuccess(false)
         onClose()
       }, 700)
-    } catch (err) {
-      console.error('Failed to save users', err)
-      onSave(userList)
-      onClose()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lỗi kết nối khi lưu người dùng')
     } finally {
       setSaving(false)
     }
@@ -483,6 +490,15 @@ export default function UserConfigDialog({
       </Tabs>
 
       <DialogContent sx={{ p: 3 }}>
+        {errorMsg && (
+          <Alert
+            severity="error"
+            onClose={() => setErrorMsg('')}
+            sx={{ mb: 2, background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}
+          >
+            {errorMsg}
+          </Alert>
+        )}
         {saveSuccess && (
           <Alert
             icon={<CheckCircleOutlineIcon fontSize="inherit" />}

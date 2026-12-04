@@ -265,10 +265,12 @@ export default function ProjectConfigDialog({
 
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     setProjectList(projects)
-  }, [projects])
+    setErrorMsg('')
+  }, [projects, open])
 
   const handleStartAdd = () => {
     setIsEditing(true)
@@ -301,7 +303,15 @@ export default function ProjectConfigDialog({
   }
 
   const handleSaveForm = () => {
-    if (!formName.trim()) return
+    if (!formName.trim()) {
+      setErrorMsg('Vui lòng nhập tên dự án!')
+      return
+    }
+    if (formStartDate && formEndDate && formStartDate > formEndDate) {
+      setErrorMsg('Ngày bắt đầu dự án không được lớn hơn ngày kết thúc!')
+      return
+    }
+    setErrorMsg('')
 
     const selectedManager = users.find((u) => u.name === formManager.trim())
 
@@ -351,28 +361,39 @@ export default function ProjectConfigDialog({
   }
 
   const handleDelete = (id: string) => {
+    const taskCount = getProjectTaskCount(id)
+    if (taskCount > 0) {
+      setErrorMsg(`Không thể xóa dự án vì đang có ${taskCount} công việc (Task) thuộc dự án này.`)
+      return
+    }
+    setErrorMsg('')
     setProjectList(projectList.filter((p) => p.id !== id))
   }
 
   const handleSaveAll = async () => {
     setSaving(true)
+    setErrorMsg('')
     try {
-      localStorage.setItem(`skyoffice_projects_${roomId}`, JSON.stringify(projectList))
-      await fetch(`/api/workspaces/${roomId}/projects`, {
+      const res = await fetch(`/api/workspaces/${roomId}/projects`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ projects: projectList }),
       })
-      onSave(projectList)
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Không thể lưu danh sách Project do ràng buộc dữ liệu.')
+        return
+      }
+      const savedProjects = data.projects || projectList
+      localStorage.setItem(`skyoffice_projects_${roomId}`, JSON.stringify(savedProjects))
+      onSave(savedProjects)
       setSaveSuccess(true)
       setTimeout(() => {
         setSaveSuccess(false)
         onClose()
       }, 700)
-    } catch (err) {
-      console.error('Failed to save projects', err)
-      onSave(projectList)
-      onClose()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lỗi kết nối khi lưu Project')
     } finally {
       setSaving(false)
     }
@@ -453,6 +474,15 @@ export default function ProjectConfigDialog({
       </HeaderRow>
 
       <DialogContent sx={{ p: 3 }}>
+        {errorMsg && (
+          <Alert
+            severity="error"
+            onClose={() => setErrorMsg('')}
+            sx={{ mb: 2, background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}
+          >
+            {errorMsg}
+          </Alert>
+        )}
         {saveSuccess && (
           <Alert
             icon={<CheckCircleOutlineIcon fontSize="inherit" />}

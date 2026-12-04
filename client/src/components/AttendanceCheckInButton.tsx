@@ -187,8 +187,21 @@ export default function AttendanceCheckInButton() {
     return null
   }
 
-  const effectiveUserId = authUser?.id || currentUserId
-  const effectiveUserName = authUser?.name || currentUserName || 'Nhân viên'
+  const matchedWorkspaceUser = useMemo(() => {
+    const names = new Set<string>()
+    if (currentUserName) names.add(currentUserName.trim().toLowerCase())
+    if (authUser?.name) names.add(authUser.name.trim().toLowerCase())
+    if (authUser?.username) names.add(authUser.username.trim().toLowerCase())
+    return workspaceUsers.find(
+      (u) =>
+        u.id === (authUser?.id || currentUserId) ||
+        (u.name && names.has(u.name.trim().toLowerCase())) ||
+        (u.username && names.has(u.username.trim().toLowerCase()))
+    )
+  }, [workspaceUsers, authUser, currentUserId, currentUserName])
+
+  const effectiveUserId = matchedWorkspaceUser?.id || authUser?.id || currentUserId
+  const effectiveUserName = matchedWorkspaceUser?.name || authUser?.name || currentUserName || 'Nhân viên'
 
   const handleCheckIn = async (ev: EvaluatedDayShift) => {
     if (!roomId || submitting) return

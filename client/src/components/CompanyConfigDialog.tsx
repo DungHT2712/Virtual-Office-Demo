@@ -286,6 +286,11 @@ export default function CompanyConfigDialog({
   }
 
   const handleDeleteDepartment = (id: string) => {
+    const usedByUser = users.find((u) => u.departmentId === id)
+    if (usedByUser) {
+      setErrorMsg(`Không thể xóa phòng ban vì nhân viên "${usedByUser.name}" đang thuộc phòng ban này.`)
+      return
+    }
     setDepartments(departments.filter((d) => d.id !== id))
   }
 
@@ -337,8 +342,8 @@ export default function CompanyConfigDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newComp),
       })
-      if (res.ok) {
-        const data = await res.json()
+      const data = await res.json()
+      if (res.ok && data.success) {
         const saved = data.company || newComp
         const updatedList = [...companies, saved]
         setCompanies(updatedList)
@@ -350,6 +355,8 @@ export default function CompanyConfigDialog({
         setNewCompAbbr('')
         setNewCompDomain('')
         setActiveTab(0)
+      } else {
+        setErrorMsg(data.message || 'Không thể tạo công ty')
       }
     } catch (e: any) {
       setErrorMsg(e.message || 'Lỗi tạo công ty')
@@ -406,7 +413,8 @@ export default function CompanyConfigDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updated),
       })
-      if (res.ok) {
+      const data = await res.json()
+      if (res.ok && data.success) {
         const nextList = companies.map((c) => (c.id === selectedCompId ? updated : c))
         setCompanies(nextList)
         localStorage.setItem('skyoffice_companies', JSON.stringify(nextList))
@@ -414,11 +422,16 @@ export default function CompanyConfigDialog({
         // Nếu công ty này đang gán cho workspace hiện tại thì cập nhật luôn
         if (company.id === selectedCompId || company.name === updated.name) {
           localStorage.setItem(`skyoffice_core_company_${roomId}`, JSON.stringify(updated))
-          await fetch(`/api/workspaces/${roomId}/company`, {
+          const wsCompRes = await fetch(`/api/workspaces/${roomId}/company`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ company: updated }),
           })
+          const wsCompData = await wsCompRes.json()
+          if (!wsCompRes.ok || !wsCompData.success) {
+            setErrorMsg(wsCompData.message || 'Không thể cập nhật công ty cho Workspace')
+            return
+          }
           onSave(updated)
         }
 
@@ -453,6 +466,8 @@ export default function CompanyConfigDialog({
 
         setSuccessMsg(`Cập nhật thông tin công ty "${updated.name}" thành công!`)
         setTimeout(() => setSuccessMsg(''), 3000)
+      } else {
+        setErrorMsg(data.message || 'Không thể lưu thông tin công ty')
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Lỗi lưu thông tin công ty')

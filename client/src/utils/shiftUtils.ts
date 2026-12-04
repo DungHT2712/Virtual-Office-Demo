@@ -200,22 +200,26 @@ export function evaluateAssignmentForDate(
     ? workShifts.find((ws) => ws.id === assignment.workShiftId)
     : undefined
 
-  const isFlexible = assignment.isFlexible ?? workShift?.isFlexible ?? false
-  const shiftTypeId = assignment.shiftTypeId || workShift?.shiftTypeId
+  const isFlexible = workShift ? workShift.isFlexible : (assignment.isFlexible ?? false)
+  const shiftTypeId = workShift
+    ? workShift.isFlexible
+      ? undefined
+      : workShift.shiftTypeId
+    : assignment.shiftTypeId
   const shiftType = !isFlexible && shiftTypeId
     ? shiftTypes.find((st) => st.id === shiftTypeId)
     : undefined
 
-  const holidayTypeId = assignment.holidayTypeId || workShift?.holidayTypeId
+  const holidayTypeId = workShift ? workShift.holidayTypeId : assignment.holidayTypeId
   const holidayType = holidayTypeId
     ? holidayTypes.find((ht) => ht.id === holidayTypeId)
     : undefined
 
   const workingDays =
-    Array.isArray(assignment.workingDays) && assignment.workingDays.length > 0
-      ? assignment.workingDays
-      : workShift?.workingDays && workShift.workingDays.length > 0
+    workShift?.workingDays && workShift.workingDays.length > 0
       ? workShift.workingDays
+      : Array.isArray(assignment.workingDays) && assignment.workingDays.length > 0
+      ? assignment.workingDays
       : [0, 1, 2, 3, 4, 5, 6]
 
   const isHoliday = Boolean(holidayType && Array.isArray(holidayType.dates) && holidayType.dates.includes(dateStr))

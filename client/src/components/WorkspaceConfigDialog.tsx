@@ -388,25 +388,21 @@ export default function WorkspaceConfigDialog({
         body: JSON.stringify(payload),
       })
 
-      if (res.ok) {
-        const data = await res.json()
-        if (data.success) {
-          setSuccessMsg('Đã cập nhật thiết lập Workspace thành công!')
-          if (onWorkspaceConfigChange) {
-            onWorkspaceConfigChange(payload)
-          }
-          // Lưu vào local cache
-          localStorage.setItem(
-            `skyoffice_core_workspace_config_${roomId}`,
-            JSON.stringify(payload)
-          )
-          window.dispatchEvent(new Event('skyoffice_shared_workspaces_updated'))
-          setTimeout(() => setSuccessMsg(''), 4000)
-        } else {
-          setErrorMsg(data.message || 'Không thể lưu thiết lập')
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success) {
+        setSuccessMsg('Đã cập nhật thiết lập Workspace thành công!')
+        if (onWorkspaceConfigChange) {
+          onWorkspaceConfigChange(payload)
         }
+        // Lưu vào local cache
+        localStorage.setItem(
+          `skyoffice_core_workspace_config_${roomId}`,
+          JSON.stringify(payload)
+        )
+        window.dispatchEvent(new Event('skyoffice_shared_workspaces_updated'))
+        setTimeout(() => setSuccessMsg(''), 4000)
       } else {
-        setErrorMsg('Lỗi kết nối máy chủ')
+        setErrorMsg(data.message || 'Không thể lưu thiết lập Workspace')
       }
     } catch (e: any) {
       setErrorMsg(e.message || 'Lỗi lưu cấu hình')

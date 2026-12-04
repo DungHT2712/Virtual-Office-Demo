@@ -777,14 +777,6 @@ export const CustomRoomTable = () => {
 
     dispatch(removeAvailableRooms(idToDelete))
 
-    try {
-      const stored = JSON.parse(localStorage.getItem('saved_workspaces') || '[]')
-      const updated = stored.filter((w: any) => w.id !== idToDelete && w.name !== nameToDelete)
-      localStorage.setItem('saved_workspaces', JSON.stringify(updated))
-    } catch (e) {
-      console.error(e)
-    }
-
     setDeleteDialogOpen(false)
     setTargetDeleteRoom(null)
 
@@ -792,7 +784,28 @@ export const CustomRoomTable = () => {
       const params = new URLSearchParams()
       if (nameToDelete) params.append('name', nameToDelete)
       params.append('requesterId', currentUserId)
-      await fetch(`/api/workspaces/${idToDelete}?${params.toString()}`, { method: 'DELETE' }).catch(() => null)
+      const res = await fetch(`/api/workspaces/${idToDelete}?${params.toString()}`, { method: 'DELETE' })
+      const data = await res.json().catch(() => ({ success: res.ok }))
+      if (!res.ok || !data.success) {
+        setSnackbar({
+          open: true,
+          message: data.message || 'Không thể xóa Workspace do còn dữ liệu ràng buộc!',
+          severity: 'error',
+        })
+        return
+      }
+      try {
+        const stored = JSON.parse(localStorage.getItem('saved_workspaces') || '[]')
+        const updated = stored.filter((w: any) => w.id !== idToDelete && w.name !== nameToDelete)
+        localStorage.setItem('saved_workspaces', JSON.stringify(updated))
+      } catch (e) {
+        console.error(e)
+      }
+      setSnackbar({
+        open: true,
+        message: `Đã xóa Workspace "${nameToDelete}" thành công`,
+        severity: 'success',
+      })
     } catch (e) {
       console.error('Error deleting workspace on server:', e)
     }

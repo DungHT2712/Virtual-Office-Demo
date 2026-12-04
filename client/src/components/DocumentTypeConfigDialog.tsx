@@ -206,10 +206,12 @@ export default function DocumentTypeConfigDialog({
 
   const [saving, setSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
     setTypeList(documentTypes)
-  }, [documentTypes])
+    setErrorMsg('')
+  }, [documentTypes, open])
 
   const handleStartAdd = () => {
     setIsEditing(true)
@@ -262,28 +264,39 @@ export default function DocumentTypeConfigDialog({
   }
 
   const handleDelete = (id: string) => {
+    const count = getDocCountForType(id)
+    if (count > 0) {
+      setErrorMsg(`Không thể xóa loại tài liệu vì đang có ${count} tài liệu sử dụng loại này.`)
+      return
+    }
+    setErrorMsg('')
     setTypeList(typeList.filter((t) => t.id !== id))
   }
 
   const handleSaveAll = async () => {
     setSaving(true)
+    setErrorMsg('')
     try {
-      localStorage.setItem(`skyoffice_doc_types_${roomId}`, JSON.stringify(typeList))
-      await fetch(`/api/workspaces/${roomId}/document-types`, {
+      const res = await fetch(`/api/workspaces/${roomId}/document-types`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documentTypes: typeList }),
       })
-      onSave(typeList)
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.message || 'Không thể lưu Loại Document do ràng buộc dữ liệu.')
+        return
+      }
+      const savedTypes = data.documentTypes || typeList
+      localStorage.setItem(`skyoffice_doc_types_${roomId}`, JSON.stringify(savedTypes))
+      onSave(savedTypes)
       setSaveSuccess(true)
       setTimeout(() => {
         setSaveSuccess(false)
         onClose()
       }, 700)
-    } catch (err) {
-      console.error('Failed to save document types', err)
-      onSave(typeList)
-      onClose()
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lỗi kết nối khi lưu Loại Document')
     } finally {
       setSaving(false)
     }
@@ -325,6 +338,15 @@ export default function DocumentTypeConfigDialog({
       </HeaderRow>
 
       <DialogContent sx={{ p: 3 }}>
+        {errorMsg && (
+          <Alert
+            severity="error"
+            onClose={() => setErrorMsg('')}
+            sx={{ mb: 2, background: 'rgba(239, 68, 68, 0.16)', color: '#fca5a5' }}
+          >
+            {errorMsg}
+          </Alert>
+        )}
         {saveSuccess && (
           <Alert
             icon={<CheckCircleOutlineIcon fontSize="inherit" />}

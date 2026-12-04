@@ -24,7 +24,33 @@ import {
   getCompanyById,
   saveCompany,
   removeCompany,
+  WorkspaceCompany,
 } from './data/companyStorage'
+import {
+  validateDeleteCompany,
+  validateSaveCompany,
+  validateDeleteWorkspace,
+  validateWorkspaceConfigUpdate,
+  checkUserReferences,
+  validateAndSyncUsers,
+  checkProjectReferences,
+  validateAndSyncProjects,
+  validateAndSyncTasks,
+  checkDocTypeReferences,
+  validateAndSyncDocumentTypes,
+  validateAndSyncDocuments,
+  validateMeetingRoomsConfig,
+  validateMeetingBookingPayload,
+  validateSaveShiftType,
+  validateDeleteShiftType,
+  validateSaveHolidayType,
+  validateDeleteHolidayType,
+  validateSaveWorkShift,
+  validateDeleteWorkShift,
+  validateSaveShiftAssignment,
+  validateDeleteShiftAssignment,
+  validateAttendanceCheckIn,
+} from './data/integrity'
 import {
   getNotificationsForUser,
   addNotification,
@@ -128,7 +154,7 @@ app.post('/api/companies', (req, res) => {
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Tên công ty là bắt buộc' })
     }
-    const saved = saveCompany({
+    const candidate: WorkspaceCompany = {
       id: id || 'comp_' + Math.random().toString(36).substring(2, 9),
       name: name.trim(),
       abbr: abbr?.trim() || '',
@@ -137,7 +163,37 @@ app.post('/api/companies', (req, res) => {
       country: country?.trim() || 'Việt Nam',
       departments: Array.isArray(departments) ? departments : [],
       createdAt: Date.now(),
+    }
+    const allCompanies = getAllCompanies()
+    const allWorkspaces = getAllWorkspaces()
+    const check = validateSaveCompany(candidate, allCompanies, allWorkspaces)
+    if (!check.ok) {
+      return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+    }
+    const saved = saveCompany(candidate)
+
+    // Đồng bộ tên công ty và tên phòng ban tới các Workspace đang tham chiếu
+    allWorkspaces.forEach((w) => {
+      if (w.id && (w.companyId === saved.id || w.company?.id === saved.id)) {
+        const matchedDept = w.departmentId
+          ? saved.departments.find((d) => d.id === w.departmentId)
+          : undefined
+        updateWorkspace(w.id, {
+          company: saved,
+          companyName: saved.name,
+          ...(matchedDept ? { departmentName: matchedDept.name } : {}),
+        })
+        const active = findActiveRoom(w.id)
+        if (active && typeof active.setMetadata === 'function') {
+          active.setMetadata({
+            ...active.metadata,
+            companyName: saved.name,
+            ...(matchedDept ? { departmentName: matchedDept.name } : {}),
+          })
+        }
+      }
     })
+
     res.json({ success: true, company: saved })
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message || 'Lỗi lưu công ty' })
@@ -146,6 +202,10 @@ app.post('/api/companies', (req, res) => {
 
 app.delete('/api/companies/:id', (req, res) => {
   const { id } = req.params
+  const check = validateDeleteCompany(id, getAllWorkspaces())
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const ok = removeCompany(id)
   res.json({ success: ok })
 })
@@ -370,12 +430,13 @@ app.post('/api/workspaces/:id/workspace-config', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
 
-  // Workspace con chỉ có 1 công ty cố định, không được đổi sang công ty khác
-  if (ws && ws.isParent === false && companyId && ws.companyId && companyId !== ws.companyId) {
-    return res.status(400).json({
-      success: false,
-      message: 'Workspace con chỉ có 1 công ty được thiết lập từ ban đầu, không thể đổi sang công ty khác',
-    })
+  const check = validateWorkspaceConfigUpdate(
+    ws,
+    { companyId, departmentId },
+    getAllCompanies()
+  )
+  if (!check.ok) {
+    return res.status(check.statusCode || 400).json({ success: false, message: check.message })
   }
 
   const updates: any = {}
@@ -885,9 +946,16 @@ app.post('/api/workspaces/:id/company', (req, res) => {
     })
   }
 
-  const updated = updateWorkspace(targetId, { company })
+  const allCompanies = getAllCompanies()
+  const allWorkspaces = getAllWorkspaces()
+  const check = validateSaveCompany(company, allCompanies, allWorkspaces)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
+
+  const updated = updateWorkspace(targetId, { company, companyId: company.id || ws?.companyId, companyName: company.name })
   if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, { company })
+    updateWorkspace(ws.name, { company, companyId: company.id || ws?.companyId, companyName: company.name })
   }
 
   res.json({ success: true, company: updated?.company || company })
@@ -905,12 +973,58 @@ app.post('/api/workspaces/:id/users', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
 
-  const updated = updateWorkspace(targetId, { users })
-  if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, { users })
+  const check = validateAndSyncUsers(ws, users, getAllWorkspaces())
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
   }
 
-  res.json({ success: true, users: updated?.users || users })
+  const { users: normalizedUsers, renamedUsers } = check.data
+  const updates: Partial<StoredWorkspace> = { users: normalizedUsers }
+
+  // Đồng bộ tên mới của user sang các bản ghi liên quan nếu user được đổi tên
+  if (ws && renamedUsers.size > 0) {
+    if (ws.projects) {
+      updates.projects = ws.projects.map((p) =>
+        p.managerId && renamedUsers.has(p.managerId)
+          ? { ...p, managerName: renamedUsers.get(p.managerId)! }
+          : p
+      )
+    }
+    if (ws.tasks) {
+      updates.tasks = ws.tasks.map((t) =>
+        t.assigneeId && renamedUsers.has(t.assigneeId)
+          ? { ...t, assigneeName: renamedUsers.get(t.assigneeId)! }
+          : t
+      )
+    }
+    if (ws.shiftAssignments) {
+      updates.shiftAssignments = ws.shiftAssignments.map((a) => ({
+        ...a,
+        userNames: a.userIds.map((uid, idx) =>
+          renamedUsers.has(uid) ? renamedUsers.get(uid)! : a.userNames?.[idx] || uid
+        ),
+      }))
+    }
+    if (ws.attendanceRecords) {
+      updates.attendanceRecords = ws.attendanceRecords.map((r) =>
+        renamedUsers.has(r.userId) ? { ...r, userName: renamedUsers.get(r.userId)! } : r
+      )
+    }
+    if (ws.meetingBookings) {
+      updates.meetingBookings = ws.meetingBookings.map((b) =>
+        b.hostId && renamedUsers.has(b.hostId)
+          ? { ...b, host: renamedUsers.get(b.hostId)! }
+          : b
+      )
+    }
+  }
+
+  const updated = updateWorkspace(targetId, updates)
+  if (ws?.name && ws.name !== targetId) {
+    updateWorkspace(ws.name, updates)
+  }
+
+  res.json({ success: true, users: updated?.users || normalizedUsers })
 })
 
 // DELETE /api/workspaces/:id/users/:userId
@@ -920,11 +1034,20 @@ app.delete('/api/workspaces/:id/users/:userId', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
 
-  if (ws && ws.users) {
-    const newUsers = ws.users.filter((u) => u.id !== userId)
-    updateWorkspace(targetId, { users: newUsers })
-    if (ws.name && ws.name !== targetId) {
-      updateWorkspace(ws.name, { users: newUsers })
+  if (ws) {
+    const reason = checkUserReferences(ws, userId, getAllWorkspaces())
+    if (reason) {
+      return res.status(409).json({
+        success: false,
+        message: `Không thể xóa người dùng vì ${reason}.`,
+      })
+    }
+    if (ws.users) {
+      const newUsers = ws.users.filter((u) => u.id !== userId)
+      updateWorkspace(targetId, { users: newUsers })
+      if (ws.name && ws.name !== targetId) {
+        updateWorkspace(ws.name, { users: newUsers })
+      }
     }
   }
 
@@ -1136,17 +1259,37 @@ app.post('/api/workspaces/:id/projects', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
   const oldProjects = ws?.projects || []
+  const allWorkspaces = getAllWorkspaces()
 
-  // Đảm bảo mỗi project đều mang companyId
-  const targetCompId = ws?.companyId || ws?.company?.id || 'comp_voc'
-  const taggedProjects = projects.map((p: any) => ({
-    ...p,
-    companyId: p.companyId || targetCompId,
-  }))
+  const check = validateAndSyncProjects(ws, projects, allWorkspaces)
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
 
-  const updated = updateWorkspace(targetId, { projects: taggedProjects })
+  const { projects: taggedProjects, renamedProjects } = check.data
+  const updates: Partial<StoredWorkspace> = { projects: taggedProjects }
+
+  // Đồng bộ tên dự án sang các Task & Document đang tham chiếu
+  if (ws && renamedProjects.size > 0) {
+    if (ws.tasks) {
+      updates.tasks = ws.tasks.map((t) =>
+        t.projectId && renamedProjects.has(t.projectId)
+          ? { ...t, projectName: renamedProjects.get(t.projectId)! }
+          : t
+      )
+    }
+    if (ws.documents) {
+      updates.documents = ws.documents.map((d) =>
+        d.projectId && renamedProjects.has(d.projectId)
+          ? { ...d, projectName: renamedProjects.get(d.projectId)! }
+          : d
+      )
+    }
+  }
+
+  const updated = updateWorkspace(targetId, updates)
   if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, { projects: taggedProjects })
+    updateWorkspace(ws.name, updates)
   }
 
   // Chia sẻ 2 chiều:
@@ -1223,12 +1366,11 @@ app.post('/api/workspaces/:id/tasks', (req, res) => {
   const targetId = ws?.id || active?.roomId || id
   const oldTasks = ws?.tasks || []
 
-  // Đảm bảo mỗi task đều mang companyId
-  const targetCompId = ws?.companyId || ws?.company?.id || 'comp_voc'
-  const taggedTasks = tasks.map((t: any) => ({
-    ...t,
-    companyId: t.companyId || targetCompId,
-  }))
+  const check = validateAndSyncTasks(ws, tasks, getAllWorkspaces())
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 400).json({ success: false, message: check.message })
+  }
+  const taggedTasks = check.data
 
   const updated = updateWorkspace(targetId, { tasks: taggedTasks })
   if (ws?.name && ws.name !== targetId) {
@@ -1302,13 +1444,21 @@ app.delete('/api/workspaces/:id/projects/:projectId', (req, res) => {
   const ws = getWorkspaceById(id)
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
+  const allWorkspaces = getAllWorkspaces()
+
+  const reason = checkProjectReferences(ws, projectId, allWorkspaces)
+  if (reason) {
+    return res.status(409).json({
+      success: false,
+      message: `Không thể xóa dự án vì ${reason}.`,
+    })
+  }
 
   if (ws && ws.projects) {
     const newProjects = ws.projects.filter((p) => p.id !== projectId)
-    const newTasks = ws.tasks ? ws.tasks.filter((t) => t.projectId !== projectId) : []
-    updateWorkspace(targetId, { projects: newProjects, tasks: newTasks })
+    updateWorkspace(targetId, { projects: newProjects })
     if (ws.name && ws.name !== targetId) {
-      updateWorkspace(ws.name, { projects: newProjects, tasks: newTasks })
+      updateWorkspace(ws.name, { projects: newProjects })
     }
 
     // Đồng bộ xóa ở cha nếu đây là con
@@ -1316,19 +1466,17 @@ app.delete('/api/workspaces/:id/projects/:projectId', (req, res) => {
       const parentWs = getWorkspaceById(ws.parentWorkspaceId)
       if (parentWs && parentWs.projects) {
         const parentNewProj = parentWs.projects.filter((p) => p.id !== projectId)
-        const parentNewTasks = parentWs.tasks ? parentWs.tasks.filter((t) => t.projectId !== projectId) : []
-        updateWorkspace(parentWs.id, { projects: parentNewProj, tasks: parentNewTasks })
+        updateWorkspace(parentWs.id, { projects: parentNewProj })
       }
     }
 
     // Đồng bộ xóa ở các con nếu đây là cha
     if (ws.isParent !== false) {
-      const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
+      const children = allWorkspaces.filter((w) => w.parentWorkspaceId === ws.id)
       children.forEach((c) => {
         if (c.projects && c.projects.some((p) => p.id === projectId)) {
           const cNewProj = c.projects.filter((p) => p.id !== projectId)
-          const cNewTasks = c.tasks ? c.tasks.filter((t) => t.projectId !== projectId) : []
-          updateWorkspace(c.id, { projects: cNewProj, tasks: cNewTasks })
+          updateWorkspace(c.id, { projects: cNewProj })
         }
       })
     }
@@ -1513,16 +1661,24 @@ app.post('/api/workspaces/:id/document-types', (req, res) => {
   const ws = getWorkspaceById(id)
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
-  const targetCompId = ws?.companyId || ws?.company?.id || 'comp_voc'
+  const allWorkspaces = getAllWorkspaces()
 
-  const tagged = documentTypes.map((t: any) => ({
-    ...t,
-    companyId: t.companyId || targetCompId,
-  }))
+  const check = validateAndSyncDocumentTypes(ws, documentTypes, allWorkspaces)
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
 
-  const updated = updateWorkspace(targetId, { documentTypes: tagged })
+  const { documentTypes: tagged, renamedTypes } = check.data
+  const updates: Partial<StoredWorkspace> = { documentTypes: tagged }
+  if (ws && renamedTypes.size > 0 && ws.documents) {
+    updates.documents = ws.documents.map((d) =>
+      renamedTypes.has(d.typeId) ? { ...d, typeName: renamedTypes.get(d.typeId)! } : d
+    )
+  }
+
+  const updated = updateWorkspace(targetId, updates)
   if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, { documentTypes: tagged })
+    updateWorkspace(ws.name, updates)
   }
 
   // Đồng bộ sang cha nếu là con
@@ -1565,12 +1721,12 @@ app.post('/api/workspaces/:id/documents', (req, res) => {
   const ws = getWorkspaceById(id)
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
-  const targetCompId = ws?.companyId || ws?.company?.id || 'comp_voc'
 
-  const tagged = documents.map((d: any) => ({
-    ...d,
-    companyId: d.companyId || targetCompId,
-  }))
+  const check = validateAndSyncDocuments(ws, documents, getAllWorkspaces())
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 400).json({ success: false, message: check.message })
+  }
+  const tagged = check.data
 
   const updated = updateWorkspace(targetId, { documents: tagged })
   if (ws?.name && ws.name !== targetId) {
@@ -1612,6 +1768,15 @@ app.delete('/api/workspaces/:id/document-types/:typeId', (req, res) => {
   const ws = getWorkspaceById(id)
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
+  const allWorkspaces = getAllWorkspaces()
+
+  const reason = checkDocTypeReferences(ws, typeId, allWorkspaces)
+  if (reason) {
+    return res.status(409).json({
+      success: false,
+      message: `Không thể xóa loại tài liệu vì ${reason}.`,
+    })
+  }
 
   if (ws && ws.documentTypes) {
     const newTypes = ws.documentTypes.filter((t) => t.id !== typeId)
@@ -1702,6 +1867,11 @@ app.post('/api/workspaces/:id/meeting-rooms-config', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
 
+  const check = validateMeetingRoomsConfig(ws, meetingRooms)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
+
   const updated = updateWorkspace(targetId, { meetingRooms })
   if (ws?.name && ws.name !== targetId) {
     updateWorkspace(ws.name, { meetingRooms })
@@ -1750,16 +1920,16 @@ app.post('/api/workspaces/:id/meeting-bookings', (req, res) => {
 
   const currentBookings: MeetingBooking[] = ws?.meetingBookings || []
 
-  // Kiểm tra trùng thời gian đối với cùng 1 phòng họp
-  const hasOverlap = currentBookings.some((b) => {
-    if (b.roomId !== roomId) return false
-    return startTimestamp < b.endTimestamp && endTimestamp > b.startTimestamp
+  const bookingCheck = validateMeetingBookingPayload(ws, {
+    roomId,
+    startTimestamp,
+    endTimestamp,
+    participants,
   })
-
-  if (hasOverlap) {
-    return res.status(400).json({
+  if (!bookingCheck.ok) {
+    return res.status(bookingCheck.statusCode || 400).json({
       success: false,
-      message: 'Khoảng thời gian này đã có cuộc họp khác được đặt! Vui lòng chọn khung giờ khác.',
+      message: bookingCheck.message,
     })
   }
 
@@ -1841,17 +2011,22 @@ app.put('/api/workspaces/:id/meeting-bookings/:bookingId', (req, res) => {
 
   const finalStartTs = startTimestamp || existingBooking.startTimestamp
   const finalEndTs = endTimestamp || existingBooking.endTimestamp
+  const finalParticipants = Array.isArray(participants) ? participants : existingBooking.participants
 
-  // Kiểm tra trùng thời gian với các booking khác cùng phòng (loại trừ chính nó)
-  const hasOverlap = currentBookings.some((b) => {
-    if (b.id === bookingId || b.roomId !== existingBooking.roomId) return false
-    return finalStartTs < b.endTimestamp && finalEndTs > b.startTimestamp
-  })
-
-  if (hasOverlap) {
-    return res.status(400).json({
+  const bookingCheck = validateMeetingBookingPayload(
+    ws,
+    {
+      roomId: existingBooking.roomId,
+      startTimestamp: finalStartTs,
+      endTimestamp: finalEndTs,
+      participants: finalParticipants,
+    },
+    bookingId
+  )
+  if (!bookingCheck.ok) {
+    return res.status(bookingCheck.statusCode || 400).json({
       success: false,
-      message: 'Khoảng thời gian này đã có cuộc họp khác được đặt! Vui lòng chọn khung giờ khác.',
+      message: bookingCheck.message,
     })
   }
 
@@ -2022,11 +2197,21 @@ app.post('/api/workspaces/:id/shift-types', (req, res) => {
     description: description ? String(description).trim() : '',
     createdAt: Date.now(),
   }
+  const ws = getWorkspaceById(id)
+  const check = validateSaveShiftType(ws, shiftType)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const { item, payload } = upsertShiftArrayItem(id, 'shiftTypes', shiftType)
   res.json({ success: true, shiftType: item, ...payload })
 })
 
 app.delete('/api/workspaces/:id/shift-types/:itemId', (req, res) => {
+  const ws = getWorkspaceById(req.params.id)
+  const check = validateDeleteShiftType(ws, req.params.itemId)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const payload = deleteShiftArrayItem(req.params.id, 'shiftTypes', req.params.itemId)
   res.json({ success: true, ...payload })
 })
@@ -2049,11 +2234,21 @@ app.post('/api/workspaces/:id/holiday-types', (req, res) => {
     description: description ? String(description).trim() : '',
     createdAt: Date.now(),
   }
+  const ws = getWorkspaceById(id)
+  const check = validateSaveHolidayType(ws, holidayType)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const { item, payload } = upsertShiftArrayItem(id, 'holidayTypes', holidayType)
   res.json({ success: true, holidayType: item, ...payload })
 })
 
 app.delete('/api/workspaces/:id/holiday-types/:itemId', (req, res) => {
+  const ws = getWorkspaceById(req.params.id)
+  const check = validateDeleteHolidayType(ws, req.params.itemId)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const payload = deleteShiftArrayItem(req.params.id, 'holidayTypes', req.params.itemId)
   res.json({ success: true, ...payload })
 })
@@ -2077,11 +2272,36 @@ app.post('/api/workspaces/:id/work-shifts', (req, res) => {
     holidayTypeId: holidayTypeId || undefined,
     createdAt: Date.now(),
   }
-  const { item, payload } = upsertShiftArrayItem(id, 'workShifts', workShift)
+  const ws = getWorkspaceById(id)
+  const check = validateSaveWorkShift(ws, workShift)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
+  const { item } = upsertShiftArrayItem(id, 'workShifts', workShift)
+
+  // Đồng bộ các thuộc tính của Ca làm sang các Phân ca làm đang tham chiếu tới workShiftId này
+  const refreshedWs = getWorkspaceById(id)
+  const assignments = (refreshedWs?.shiftAssignments || []).map((a) =>
+    a.workShiftId === workShift.id
+      ? {
+          ...a,
+          isFlexible: workShift.isFlexible,
+          shiftTypeId: workShift.isFlexible ? undefined : workShift.shiftTypeId,
+          holidayTypeId: workShift.holidayTypeId,
+          workingDays: workShift.workingDays,
+        }
+      : a
+  )
+  const payload = saveAndBroadcastShiftField(id, 'shiftAssignments', assignments)
   res.json({ success: true, workShift: item, ...payload })
 })
 
 app.delete('/api/workspaces/:id/work-shifts/:itemId', (req, res) => {
+  const ws = getWorkspaceById(req.params.id)
+  const check = validateDeleteWorkShift(ws, req.params.itemId)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const payload = deleteShiftArrayItem(req.params.id, 'workShifts', req.params.itemId)
   res.json({ success: true, ...payload })
 })
@@ -2094,42 +2314,37 @@ app.post('/api/workspaces/:id/shift-assignments', (req, res) => {
     userIds,
     userNames,
     workShiftId,
-    isFlexible,
-    shiftTypeId,
-    holidayTypeId,
-    workingDays,
     startDate,
     endDate,
     note,
   } = req.body
-  if (!Array.isArray(userIds) || userIds.length === 0) {
-    return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một nhân viên' })
-  }
-  if (!startDate || !endDate || startDate > endDate) {
-    return res.status(400).json({ success: false, message: 'Thời gian phân ca (Start - End) không hợp lệ' })
-  }
-  if (!isFlexible && !shiftTypeId) {
-    return res.status(400).json({ success: false, message: 'Vui lòng chọn loại ca làm hoặc ca làm chấm công tự do' })
-  }
-  const assignment: ShiftAssignment = {
+  const ws = getWorkspaceById(id)
+  const candidate: ShiftAssignment = {
     id: itemId || `sa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    userIds,
+    userIds: Array.isArray(userIds) ? userIds : [],
     userNames: Array.isArray(userNames) ? userNames : [],
-    workShiftId: workShiftId || undefined,
-    isFlexible: Boolean(isFlexible),
-    shiftTypeId: isFlexible ? undefined : shiftTypeId,
-    holidayTypeId: holidayTypeId || undefined,
-    workingDays: Array.isArray(workingDays) ? workingDays.map(Number) : [0, 1, 2, 3, 4, 5, 6],
-    startDate: String(startDate),
-    endDate: String(endDate),
+    workShiftId,
+    isFlexible: false,
+    workingDays: [],
+    startDate: String(startDate || ''),
+    endDate: String(endDate || ''),
     note: note ? String(note).trim() : '',
     createdAt: Date.now(),
   }
-  const { item, payload } = upsertShiftArrayItem(id, 'shiftAssignments', assignment)
+  const check = validateSaveShiftAssignment(ws, candidate)
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'shiftAssignments', check.data)
   res.json({ success: true, assignment: item, ...payload })
 })
 
 app.delete('/api/workspaces/:id/shift-assignments/:itemId', (req, res) => {
+  const ws = getWorkspaceById(req.params.id)
+  const check = validateDeleteShiftAssignment(ws, req.params.itemId)
+  if (!check.ok) {
+    return res.status(check.statusCode || 409).json({ success: false, message: check.message })
+  }
   const payload = deleteShiftArrayItem(req.params.id, 'shiftAssignments', req.params.itemId)
   res.json({ success: true, ...payload })
 })
@@ -2137,13 +2352,19 @@ app.delete('/api/workspaces/:id/shift-assignments/:itemId', (req, res) => {
 // POST /api/workspaces/:id/attendance/check-in
 app.post('/api/workspaces/:id/attendance/check-in', (req, res) => {
   const { id } = req.params
-  const { userId, userName, assignmentId, workShiftId, shiftTypeId, shiftName, isFlexible, date } = req.body
+  const { userId, userName, assignmentId, date } = req.body
   if (!userId || !assignmentId || !date) {
     return res.status(400).json({ success: false, message: 'Thiếu thông tin chấm công' })
   }
   const ws = getWorkspaceById(id)
+  const check = validateAttendanceCheckIn(ws, { userId, userName, assignmentId, date })
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 400).json({ success: false, message: check.message })
+  }
+
+  const effectiveUserId = check.data.resolvedUserId
   const existing = (ws?.attendanceRecords || []).find(
-    (r) => r.userId === userId && r.assignmentId === assignmentId && r.date === date
+    (r) => r.userId === effectiveUserId && r.assignmentId === assignmentId && r.date === date
   )
   if (existing) {
     return res.json({ success: true, record: existing, ...extractShiftPayload(ws) })
@@ -2154,13 +2375,13 @@ app.post('/api/workspaces/:id/attendance/check-in', (req, res) => {
   const ss = String(now.getSeconds()).padStart(2, '0')
   const record: AttendanceRecord = {
     id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    userId,
+    userId: effectiveUserId,
     userName: userName || 'Nhân viên',
     assignmentId,
-    workShiftId: workShiftId || undefined,
-    shiftTypeId: shiftTypeId || undefined,
-    shiftName: shiftName || 'Ca làm',
-    isFlexible: Boolean(isFlexible),
+    workShiftId: check.data.workShiftId,
+    shiftTypeId: check.data.shiftTypeId,
+    shiftName: check.data.shiftName,
+    isFlexible: check.data.isFlexible,
     date,
     checkInTime: `${hh}:${mm}:${ss}`,
     checkInTimestamp: Date.now(),
@@ -2209,6 +2430,13 @@ const deleteWorkspaceHandler = async (req: express.Request, res: express.Respons
     return res
       .status(403)
       .json({ success: false, message: 'Chỉ có chủ sở hữu mới có quyền xóa workspace này' })
+  }
+
+  const wsDeleteCheck = validateDeleteWorkspace(ws, getAllWorkspaces())
+  if (!wsDeleteCheck.ok) {
+    return res
+      .status(wsDeleteCheck.statusCode || 409)
+      .json({ success: false, message: wsDeleteCheck.message })
   }
 
   removeWorkspace(id)

@@ -21,7 +21,7 @@
     "requireLogin": false,
     "isParent": true,
     "parentWorkspaceId": null,
-    "createdAt": 1796379786699,
+    "createdAt": 1796391111088,
     "tasks": [
       {
         "id": "task_default_1",
@@ -147,7 +147,7 @@
         "status": "active"
       }
     ],
-    "createdAt": 1796379786702,
+    "createdAt": 1796391111094,
     "chatHistory": [],
     "pendingRequests": []
   },
@@ -173,7 +173,7 @@
     "requireLogin": false,
     "isParent": true,
     "parentWorkspaceId": null,
-    "createdAt": 1796379786704,
+    "createdAt": 1796391111097,
     "rooms": [
       {
         "id": "room_1794863271073",
@@ -256,7 +256,7 @@
     "requireLogin": true,
     "isParent": true,
     "parentWorkspaceId": null,
-    "createdAt": 1796379786706,
+    "createdAt": 1796391111102,
     "rooms": [
       {
         "id": "room_1795501398405",
@@ -344,7 +344,7 @@
     "requireLogin": false,
     "isParent": true,
     "parentWorkspaceId": null,
-    "createdAt": 1796379786707,
+    "createdAt": 1796391111107,
     "chatHistory": [
       {
         "author": "Guest",
@@ -460,6 +460,143 @@
         "checkInTimestamp": 1796381215983,
         "checkOutTime": "17:47:14",
         "checkOutTimestamp": 1796381234246
+      }
+    ]
+  },
+  {
+    "id": "YDqaP0ky-",
+    "name": "abc",
+    "description": "abc",
+    "password": null,
+    "hasPassword": false,
+    "sizeType": "SMALL",
+    "width": 20,
+    "height": 20,
+    "ownerId": "usr_F0WDAX",
+    "ownerName": "Guest",
+    "shareMode": "free",
+    "sharedUsers": [
+      "usr_F0WDAX"
+    ],
+    "companyId": "",
+    "companyName": "",
+    "departmentId": "",
+    "departmentName": "",
+    "requireLogin": false,
+    "isParent": true,
+    "parentWorkspaceId": null,
+    "createdAt": 1796391111110,
+    "shiftTypes": [
+      {
+        "id": "st_1796390056316_a174",
+        "name": "Ca hành chính",
+        "startTime": "08:00",
+        "endTime": "17:00",
+        "color": "#38bdf8",
+        "description": "",
+        "createdAt": 1796390056316
+      },
+      {
+        "id": "st_1796390092966_2ah0",
+        "name": "Ca đêm",
+        "startTime": "22:00",
+        "endTime": "08:00",
+        "color": "#38bdf8",
+        "description": "",
+        "createdAt": 1796390092966
+      }
+    ],
+    "holidayTypes": [
+      {
+        "id": "ht_1796390139293_0ztt",
+        "name": "Ngày lễ Việt Nam 2026",
+        "dates": [
+          "2026-01-01",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-02-20",
+          "2026-04-26",
+          "2026-04-30",
+          "2026-05-01",
+          "2026-09-02",
+          "2026-09-03",
+          "2027-01-01",
+          "2027-02-05",
+          "2027-02-06",
+          "2027-02-07",
+          "2027-02-08",
+          "2027-02-09",
+          "2027-04-16",
+          "2027-04-30",
+          "2027-05-01",
+          "2027-09-02",
+          "2027-09-03"
+        ],
+        "isDefaultVietnamHolidays": true,
+        "description": "",
+        "createdAt": 1796390139293
+      }
+    ],
+    "workShifts": [
+      {
+        "id": "ws_1796390184904_52xa",
+        "name": "Ca đêm",
+        "isFlexible": false,
+        "shiftTypeId": "st_1796390092966_2ah0",
+        "workingDays": [
+          1,
+          3,
+          4,
+          5,
+          6,
+          0
+        ],
+        "holidayTypeId": "ht_1796390139293_0ztt",
+        "createdAt": 1796390184904
+      },
+      {
+        "id": "ws_1796390198444_w3c6",
+        "name": "Ca tự do",
+        "isFlexible": true,
+        "workingDays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          0
+        ],
+        "holidayTypeId": "ht_1796390139293_0ztt",
+        "createdAt": 1796390198444
+      }
+    ],
+    "shiftAssignments": [
+      {
+        "id": "sa_1796390562989_vmyu",
+        "userIds": [
+          "usr_F0WDAX"
+        ],
+        "userNames": [
+          "Guest"
+        ],
+        "workShiftId": "ws_1796390171920_axn0",
+        "isFlexible": false,
+        "shiftTypeId": "st_1796390056316_a174",
+        "holidayTypeId": "ht_1796390139293_0ztt",
+        "workingDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "startDate": "2026-12-04",
+        "endDate": "2027-01-03",
+        "note": "",
+        "createdAt": 1796390562989
       }
     ]
   }
