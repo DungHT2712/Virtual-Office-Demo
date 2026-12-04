@@ -635,14 +635,25 @@ export default function MeetingRoomDialog({ users = [] }: Props) {
       <Dialog
         open={isOpen}
         onClose={() => dispatch(closeMeetingDialog())}
-        maxWidth="md"
+        maxWidth={false}
         fullWidth
+        sx={{
+          '& .MuiDialog-container': {
+            '@media (min-width: 960px)': {
+              paddingLeft: '268px',
+              paddingRight: '16px',
+            },
+          },
+        }}
         PaperProps={{
           style: {
             backgroundColor: '#0f172a',
             borderRadius: '16px',
             border: '1px solid rgba(255, 255, 255, 0.12)',
             overflow: 'hidden',
+            maxWidth: '680px',
+            width: '100%',
+            margin: '16px auto',
           },
         }}
       >

@@ -356,6 +356,111 @@
         "content": "Ghim tin nhắn nhé",
         "createdAt": 1796378275124
       }
+    ],
+    "shiftTypes": [
+      {
+        "id": "st_1796381159868_04ay",
+        "name": "test",
+        "startTime": "08:00",
+        "endTime": "17:00",
+        "color": "#38bdf8",
+        "description": "",
+        "createdAt": 1796381159868
+      }
+    ],
+    "holidayTypes": [
+      {
+        "id": "ht_1796381166814_sx5g",
+        "name": "Ngày lễ Việt Nam 2026",
+        "dates": [
+          "2026-01-01",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-02-20",
+          "2026-04-26",
+          "2026-04-30",
+          "2026-05-01",
+          "2026-09-02",
+          "2026-09-03",
+          "2027-01-01",
+          "2027-02-05",
+          "2027-02-06",
+          "2027-02-07",
+          "2027-02-08",
+          "2027-02-09",
+          "2027-04-16",
+          "2027-04-30",
+          "2027-05-01",
+          "2027-09-02",
+          "2027-09-03"
+        ],
+        "isDefaultVietnamHolidays": true,
+        "description": "",
+        "createdAt": 1796381166814
+      }
+    ],
+    "workShifts": [
+      {
+        "id": "ws_1796381187321_20fy",
+        "name": "test",
+        "isFlexible": true,
+        "workingDays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          0
+        ],
+        "holidayTypeId": "ht_1796381166814_sx5g",
+        "createdAt": 1796381187322
+      }
+    ],
+    "shiftAssignments": [
+      {
+        "id": "sa_1796381202726_rk5l",
+        "userIds": [
+          "usr_039SKY"
+        ],
+        "userNames": [
+          "Guest"
+        ],
+        "workShiftId": "ws_1796381187321_20fy",
+        "isFlexible": true,
+        "holidayTypeId": "ht_1796381166814_sx5g",
+        "workingDays": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          0
+        ],
+        "startDate": "2026-12-04",
+        "endDate": "2027-01-03",
+        "note": "",
+        "createdAt": 1796381202726
+      }
+    ],
+    "attendanceRecords": [
+      {
+        "id": "att_1796381215983_msfv",
+        "userId": "usr_039SKY",
+        "userName": "Guest",
+        "assignmentId": "sa_1796381202726_rk5l",
+        "workShiftId": "ws_1796381187321_20fy",
+        "shiftName": "test",
+        "isFlexible": true,
+        "date": "2026-12-04",
+        "checkInTime": "17:46:55",
+        "checkInTimestamp": 1796381215983,
+        "checkOutTime": "17:47:14",
+        "checkOutTimestamp": 1796381234246
+      }
     ]
   }
 ]

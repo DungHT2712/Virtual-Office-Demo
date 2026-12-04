@@ -261,13 +261,13 @@ const RosterTableWrapper = styled.div`
 const RosterTable = styled.table`
   width: 100%;
   border-collapse: collapse;
-  min-width: 720px;
+  min-width: 580px;
 
   th,
   td {
     border: 1px solid rgba(255, 255, 255, 0.07);
-    padding: 8px;
-    font-size: 11.5px;
+    padding: 6px;
+    font-size: 11px;
     vertical-align: top;
   }
 
@@ -830,8 +830,16 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
     <Dialog
       open={isOpen}
       onClose={() => dispatch(closeShiftDialog())}
-      maxWidth="lg"
+      maxWidth={false}
       fullWidth
+      sx={{
+        '& .MuiDialog-container': {
+          '@media (min-width: 960px)': {
+            paddingLeft: '268px',
+            paddingRight: '16px',
+          },
+        },
+      }}
       PaperProps={{
         sx: {
           backgroundColor: '#0f172a',
@@ -840,6 +848,9 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
           border: '1px solid rgba(255, 255, 255, 0.12)',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65)',
           overflow: 'hidden',
+          maxWidth: '700px',
+          width: '100%',
+          margin: '16px auto',
         },
       }}
     >
@@ -1101,8 +1112,8 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(270px, 320px) 1fr',
-                  gap: 16,
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                  gap: 14,
                   marginTop: 10,
                 }}
               >

@@ -21,14 +21,21 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { DocumentType, WorkspaceDocument } from '../types/core'
 
 const StyledDialog = styled(Dialog)`
+  .MuiDialog-container {
+    @media (min-width: 960px) {
+      padding-left: 268px;
+      padding-right: 16px;
+    }
+  }
   .MuiDialog-paper {
     background: #0f172a;
     color: #f8fafc;
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    max-width: 650px;
-    width: 95vw;
+    max-width: 580px;
+    width: 100%;
+    margin: 16px auto;
   }
 `
 

@@ -14,7 +14,7 @@ const LeftSidebarContainer = styled.div`
   left: 16px;
   z-index: 999;
   width: fit-content;
-  max-width: 280px;
+  max-width: 248px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

@@ -31,14 +31,21 @@ import BusinessIcon from '@mui/icons-material/Business'
 import { WorkspaceProject, WorkspaceCompany, WorkspaceUser, WorkspaceTask } from '../types/core'
 
 const StyledDialog = styled(Dialog)`
+  .MuiDialog-container {
+    @media (min-width: 960px) {
+      padding-left: 268px;
+      padding-right: 16px;
+    }
+  }
   .MuiDialog-paper {
     background: #0f172a;
     color: #f8fafc;
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    max-width: 780px;
-    width: 95vw;
+    max-width: 640px;
+    width: 100%;
+    margin: 16px auto;
   }
 `
 
