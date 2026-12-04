@@ -287,27 +287,57 @@ export interface StoredWorkspace {
 
 const STORAGE_FILE = path.join(__dirname, 'workspaces.json')
 
-export function getAllWorkspaces(): StoredWorkspace[] {
-  try {
-    if (!fs.existsSync(STORAGE_FILE)) {
-      return []
-    }
-    const data = fs.readFileSync(STORAGE_FILE, 'utf-8')
-    return JSON.parse(data) || []
-  } catch (err) {
-    console.error('Error reading workspaces.json:', err)
-    return []
+let workspaceCache: StoredWorkspace[] | null = null
+const workspaceByIdCache = new Map<string, StoredWorkspace>()
+
+function rebuildIndex(list: StoredWorkspace[]) {
+  workspaceByIdCache.clear()
+  for (const w of list) {
+    if (w.id) workspaceByIdCache.set(w.id, w)
+    else if (w.name) workspaceByIdCache.set(w.name, w)
   }
 }
 
+function ensureWorkspaceCache(): StoredWorkspace[] {
+  if (workspaceCache !== null) return workspaceCache
+  try {
+    if (!fs.existsSync(STORAGE_FILE)) {
+      workspaceCache = []
+      return workspaceCache
+    }
+    const data = fs.readFileSync(STORAGE_FILE, 'utf-8')
+    const parsed = JSON.parse(data)
+    workspaceCache = Array.isArray(parsed) ? parsed : []
+    rebuildIndex(workspaceCache)
+    return workspaceCache
+  } catch (err) {
+    console.error('Error reading workspaces.json:', err)
+    workspaceCache = []
+    return workspaceCache
+  }
+}
+
+function flushWorkspaceCache(list: StoredWorkspace[]) {
+  workspaceCache = list
+  rebuildIndex(list)
+  fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+}
+
+export function getAllWorkspaces(): StoredWorkspace[] {
+  return ensureWorkspaceCache()
+}
+
 export function getWorkspaceById(id: string): StoredWorkspace | undefined {
-  const list = getAllWorkspaces()
-  return list.find((w) => w.id === id || (!w.id && w.name === id))
+  ensureWorkspaceCache()
+  return (
+    workspaceByIdCache.get(id) ||
+    workspaceCache?.find((w) => w.id === id || (!w.id && w.name === id))
+  )
 }
 
 export function saveWorkspace(workspace: StoredWorkspace) {
   try {
-    const list = getAllWorkspaces()
+    const list = ensureWorkspaceCache().slice()
     const index = list.findIndex(
       (w) => (workspace.id ? w.id === workspace.id : w.name === workspace.name)
     )
@@ -316,7 +346,7 @@ export function saveWorkspace(workspace: StoredWorkspace) {
     } else {
       list.push(workspace)
     }
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+    flushWorkspaceCache(list)
   } catch (err) {
     console.error('Error saving workspace to storage:', err)
   }
@@ -324,11 +354,11 @@ export function saveWorkspace(workspace: StoredWorkspace) {
 
 export function updateWorkspace(id: string, updates: Partial<StoredWorkspace>): StoredWorkspace | null {
   try {
-    const list = getAllWorkspaces()
+    const list = ensureWorkspaceCache().slice()
     const index = list.findIndex((w) => w.id === id || (!w.id && w.name === id))
     if (index >= 0) {
       list[index] = { ...list[index], ...updates }
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+      flushWorkspaceCache(list)
       return list[index]
     }
     return null
@@ -340,8 +370,11 @@ export function updateWorkspace(id: string, updates: Partial<StoredWorkspace>): 
 
 export function removeWorkspace(id: string) {
   try {
-    const list = getAllWorkspaces().filter((w) => w.id !== id && w.name !== id)
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+    const prev = ensureWorkspaceCache()
+    const list = prev.filter((w) => w.id !== id && w.name !== id)
+    if (list.length !== prev.length) {
+      flushWorkspaceCache(list)
+    }
   } catch (err) {
     console.error('Error removing workspace from storage:', err)
   }
@@ -349,7 +382,7 @@ export function removeWorkspace(id: string) {
 
 export function appendChatMessage(workspaceId: string, message: StoredChatMessage) {
   try {
-    const list = getAllWorkspaces()
+    const list = ensureWorkspaceCache().slice()
     const index = list.findIndex((w) => w.id === workspaceId || w.name === workspaceId)
     if (index >= 0) {
       if (!Array.isArray(list[index].chatHistory)) {
@@ -359,7 +392,7 @@ export function appendChatMessage(workspaceId: string, message: StoredChatMessag
       if (list[index].chatHistory!.length > 100) {
         list[index].chatHistory!.shift()
       }
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+      flushWorkspaceCache(list)
     }
   } catch (err) {
     console.error('Error appending chat message:', err)

@@ -100,9 +100,12 @@ export default function AttendanceCheckInButton() {
     return () => clearTimeout(t)
   }, [toast])
 
-  // Cập nhật thời gian thực mỗi 5 giây để tự động hiện/ẩn nút chấm công đúng mốc giờ
+  // Cập nhật thời gian thực mỗi 5 giây khi tab đang hiển thị để tự động hiện/ẩn nút chấm công đúng mốc giờ
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 5000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      setNow(new Date())
+    }, 5000)
     return () => clearInterval(timer)
   }, [])
 

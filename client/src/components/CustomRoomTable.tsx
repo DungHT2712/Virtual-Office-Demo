@@ -350,7 +350,9 @@ export const CustomRoomTable = () => {
     }
     window.addEventListener('skyoffice_shared_workspaces_updated', onSharedUpdated)
     window.addEventListener('storage', onSharedUpdated)
-    const interval = setInterval(fetchServerWorkspaces, 1500)
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchServerWorkspaces()
+    }, 5000)
     return () => {
       window.removeEventListener('skyoffice_shared_workspaces_updated', onSharedUpdated)
       window.removeEventListener('storage', onSharedUpdated)

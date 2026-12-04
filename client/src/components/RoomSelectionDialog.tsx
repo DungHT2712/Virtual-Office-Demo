@@ -21,6 +21,7 @@ import { CreateRoomForm } from './CreateRoomForm'
 import ManageCharacterDialog from './ManageCharacterDialog'
 import NotificationDialog from './NotificationDialog'
 import { useAppSelector } from '../hooks'
+import { useUnreadNotificationCount } from '../hooks'
 
 const Backdrop = styled.div`
   position: absolute;
@@ -234,43 +235,11 @@ export default function RoomSelectionDialog() {
   const [showCreateRoomForm, setShowCreateRoomForm] = useState(false)
   const [showCharacterDialog, setShowCharacterDialog] = useState(false)
   const [showNotificationDialog, setShowNotificationDialog] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
   const [showSnackbar, setShowSnackbar] = useState(false)
 
   const lobbyJoined = useAppSelector((state) => state.room.lobbyJoined)
   const currentUser = useAppSelector((state) => state.user)
-
-  // Cập nhật số lượng thông báo / yêu cầu chưa duyệt theo thời gian thực (1.5s)
-  React.useEffect(() => {
-    if (!currentUser.userId) return
-    const updateCount = async () => {
-      try {
-        const res = await fetch(`/api/notifications?userId=${encodeURIComponent(currentUser.userId)}`)
-        if (res.ok) {
-          const data = await res.json()
-          if (data.success && Array.isArray(data.notifications)) {
-            const count = data.notifications.filter(
-              (n: any) => n.status === 'pending' || n.status === 'unread' || !n.status
-            ).length
-            setUnreadCount(count)
-          }
-        }
-      } catch (e) {}
-    }
-    updateCount()
-
-    const onUnreadUpdate = (e: any) => {
-      if (typeof e.detail?.count === 'number') {
-        setUnreadCount(e.detail.count)
-      }
-    }
-    window.addEventListener('skyoffice_unread_count_updated', onUnreadUpdate)
-    const timer = setInterval(updateCount, 2500)
-    return () => {
-      window.removeEventListener('skyoffice_unread_count_updated', onUnreadUpdate)
-      clearInterval(timer)
-    }
-  }, [currentUser.userId])
+  const [unreadCount, setUnreadCount] = useUnreadNotificationCount(currentUser.userId)
 
   return (
     <>

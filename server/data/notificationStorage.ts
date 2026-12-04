@@ -16,20 +16,28 @@ export interface NotificationItem {
 
 const STORAGE_FILE = path.join(__dirname, 'notifications.json')
 
+let notificationsCache: NotificationItem[] | null = null
+
 export function getAllNotifications(): NotificationItem[] {
+  if (notificationsCache !== null) return notificationsCache
   try {
     if (!fs.existsSync(STORAGE_FILE)) {
-      return []
+      notificationsCache = []
+      return notificationsCache
     }
     const data = fs.readFileSync(STORAGE_FILE, 'utf-8')
-    return JSON.parse(data) || []
+    const parsed = JSON.parse(data)
+    notificationsCache = Array.isArray(parsed) ? parsed : []
+    return notificationsCache
   } catch (err) {
     console.error('Error reading notifications.json:', err)
-    return []
+    notificationsCache = []
+    return notificationsCache
   }
 }
 
 function saveAllNotifications(list: NotificationItem[]) {
+  notificationsCache = list
   try {
     fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
   } catch (err) {

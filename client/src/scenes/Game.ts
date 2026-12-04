@@ -387,11 +387,12 @@ export default class Game extends Phaser.Scene {
     if (this.game.canvas) {
       this.game.canvas.oncontextmenu = (e: MouseEvent) => e.preventDefault()
     }
-    window.addEventListener('mouseup', (e: MouseEvent) => {
+    const handleWindowMouseUp = (e: MouseEvent) => {
       if (e.button === 2) {
         this.isRightClickDragging = false
       }
-    })
+    }
+    window.addEventListener('mouseup', handleWindowMouseUp)
 
     // Xây dựng bộ tìm đường A* (Pathfinder)
     this.rebuildPathfinder()
@@ -416,24 +417,21 @@ export default class Game extends Phaser.Scene {
     }
 
     // [DYNAMIC MAPMAKER LOGIC]: Lắng nghe thay đổi từ Colyseus State
-    phaserEvents.on(
-      Event.WORKSPACE_UPDATED,
-      (ws: any) => {
-        if (
-          ws &&
-          ws.width &&
-          ws.height &&
-          this.map &&
-          (this.map.width !== ws.width || this.map.height !== ws.height)
-        ) {
-          this.updateWorkspaceDimensions(ws.width, ws.height)
-        } else {
-          this.renderFloorDoors()
-          this.refreshFloorVisibility()
-        }
-      },
-      this
-    )
+    const handleWorkspaceUpdated = (ws: any) => {
+      if (
+        ws &&
+        ws.width &&
+        ws.height &&
+        this.map &&
+        (this.map.width !== ws.width || this.map.height !== ws.height)
+      ) {
+        this.updateWorkspaceDimensions(ws.width, ws.height)
+      } else {
+        this.renderFloorDoors()
+        this.refreshFloorVisibility()
+      }
+    }
+    phaserEvents.on(Event.WORKSPACE_UPDATED, handleWorkspaceUpdated, this)
 
     phaserEvents.on(Event.FURNITURE_PLACED, this.handleFurniturePlaced, this)
     phaserEvents.on(Event.FURNITURE_REMOVED, this.handleFurnitureRemoved, this)
@@ -518,6 +516,7 @@ export default class Game extends Phaser.Scene {
 
     // Dọn dẹp toàn bộ event listeners và entity khi Scene dừng lại (tránh leak và duplicate listeners)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('mouseup', handleWindowMouseUp)
       phaserEvents.off('MEETING_DATA_UPDATED', handleMeetingDataUpdated, this)
       this.network.offPlayerJoined(this.handlePlayerJoined, this)
       this.network.offPlayerLeft(this.handlePlayerLeft, this)
@@ -528,7 +527,7 @@ export default class Game extends Phaser.Scene {
       this.network.offItemUserRemoved(this.handleItemUserRemoved, this)
       this.network.offChatMessageAdded(this.handleChatMessageAdded, this)
 
-      phaserEvents.off(Event.WORKSPACE_UPDATED)
+      phaserEvents.off(Event.WORKSPACE_UPDATED, handleWorkspaceUpdated, this)
       phaserEvents.off(Event.FURNITURE_PLACED, this.handleFurniturePlaced, this)
       phaserEvents.off(Event.FURNITURE_REMOVED, this.handleFurnitureRemoved, this)
       phaserEvents.off(Event.ROOM_LAYOUT_ADDED, this.handleRoomLayoutAdded, this)

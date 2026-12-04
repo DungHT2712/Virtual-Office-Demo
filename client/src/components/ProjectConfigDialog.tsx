@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
 import styled from 'styled-components'
-import Dialog from '@mui/material/Dialog'
 import DialogContent from '@mui/material/DialogContent'
 import DialogActions from '@mui/material/DialogActions'
 import Button from '@mui/material/Button'
@@ -29,97 +28,30 @@ import PersonIcon from '@mui/icons-material/Person'
 import BusinessIcon from '@mui/icons-material/Business'
 
 import { WorkspaceProject, WorkspaceCompany, WorkspaceUser, WorkspaceTask } from '../types/core'
+import {
+  StyledConfigDialog,
+  DialogHeaderRow as HeaderRow,
+  DialogHeaderLeft as HeaderLeft,
+  DialogHeaderIconBox,
+  DialogTitleGroup as TitleGroup,
+  DialogSectionCard as SectionCard,
+  DialogCardTitle,
+  DialogFormGrid as FormGrid,
+} from './shared/DialogPrimitives'
 
-const StyledDialog = styled(Dialog)`
-  .MuiDialog-container {
-    @media (min-width: 960px) {
-      padding-left: 268px;
-      padding-right: 16px;
-    }
-  }
-  .MuiDialog-paper {
-    background: #0f172a;
-    color: #f8fafc;
-    border-radius: 16px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    max-width: 640px;
-    width: 100%;
-    margin: 16px auto;
-  }
-`
+const StyledDialog = styled(StyledConfigDialog).attrs({
+  $maxWidth: '640px',
+})``
 
-const HeaderRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-`
+const HeaderIconBox = styled(DialogHeaderIconBox).attrs({
+  $bg: 'rgba(245, 158, 11, 0.15)',
+  $borderColor: 'rgba(245, 158, 11, 0.35)',
+  $color: '#fbbf24',
+})``
 
-const HeaderLeft = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-`
-
-const HeaderIconBox = styled.div`
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fbbf24;
-`
-
-const TitleGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-
-  .title {
-    font-size: 16px;
-    font-weight: 700;
-    color: #f8fafc;
-  }
-
-  .subtitle {
-    font-size: 12px;
-    color: #94a3b8;
-  }
-`
-
-const SectionCard = styled.div`
-  background: rgba(30, 41, 59, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 16px;
-  margin-bottom: 16px;
-`
-
-const CardTitle = styled.div`
-  font-size: 13px;
-  font-weight: 700;
-  color: #fbbf24;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-`
-
-const FormGrid = styled.div`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-
-  @media (max-width: 600px) {
-    grid-template-columns: 1fr;
-  }
-`
+const CardTitle = styled(DialogCardTitle).attrs({
+  $color: '#fbbf24',
+})``
 
 const ProjectListContainer = styled.div`
   display: flex;

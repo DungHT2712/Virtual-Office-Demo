@@ -24,7 +24,7 @@ import CameraAltIcon from '@mui/icons-material/CameraAlt'
 import ShareIcon from '@mui/icons-material/Share'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 
-import { useAppSelector, useAppDispatch } from '../hooks'
+import { useAppSelector, useAppDispatch, useUnreadNotificationCount } from '../hooks'
 import { setCurrentStatus } from '../stores/UserStore'
 import NotificationDialog from './NotificationDialog'
 import phaserGame from '../PhaserGame'
@@ -290,7 +290,6 @@ const StatusOption = styled.div<{ $selected: boolean; $color: string }>`
 
 export default function WorkspaceUserInfo() {
   const [showNotificationDialog, setShowNotificationDialog] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
   const [statusMenuOpen, setStatusMenuOpen] = useState(false)
   const statusMenuRef = useRef<HTMLDivElement>(null)
 
@@ -309,6 +308,7 @@ export default function WorkspaceUserInfo() {
   const videoConnected = useAppSelector((state) => state.user.videoConnected)
   const currentUser = useAppSelector((state) => state.user)
   const designMode = useAppSelector((state) => state.workspace.designMode)
+  const [unreadCount, setUnreadCount] = useUnreadNotificationCount(currentUser.userId)
   const dispatch = useAppDispatch()
 
   // Bật / tắt Webcam
@@ -328,7 +328,8 @@ export default function WorkspaceUserInfo() {
     try {
       const res = await fetch('/api/workspaces')
       if (res.ok) {
-        const list = await res.json()
+        const data = await res.json()
+        const list = Array.isArray(data) ? data : data.workspaces || []
         const currentWs = list.find((w: any) => w.roomId === roomId || w.id === roomId)
         if (currentWs) {
           setShareMode(currentWs.shareMode || 'free')
@@ -372,39 +373,6 @@ export default function WorkspaceUserInfo() {
       setSavingShareMode(false)
     }
   }
-
-  // Cập nhật số thông báo thời gian thực
-  useEffect(() => {
-    if (!currentUser.userId) return
-
-    const updateCount = async () => {
-      try {
-        const res = await fetch(`/api/notifications?userId=${encodeURIComponent(currentUser.userId)}`)
-        if (res.ok) {
-          const data = await res.json()
-          if (data.success && Array.isArray(data.notifications)) {
-            const count = data.notifications.filter(
-              (n: any) => n.status === 'pending' || n.status === 'unread' || !n.status
-            ).length
-            setUnreadCount(count)
-          }
-        }
-      } catch (e) {}
-    }
-    updateCount()
-
-    const onUnreadUpdate = (e: any) => {
-      if (typeof e.detail?.count === 'number') {
-        setUnreadCount(e.detail.count)
-      }
-    }
-    window.addEventListener('skyoffice_unread_count_updated', onUnreadUpdate)
-    const timer = setInterval(updateCount, 2500)
-    return () => {
-      window.removeEventListener('skyoffice_unread_count_updated', onUnreadUpdate)
-      clearInterval(timer)
-    }
-  }, [currentUser.userId])
 
   // Đóng dropdown khi click bên ngoài
   useEffect(() => {

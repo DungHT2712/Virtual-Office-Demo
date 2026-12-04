@@ -54,22 +54,32 @@ export const DEFAULT_COMPANIES: WorkspaceCompany[] = [
   },
 ]
 
+let companiesCache: WorkspaceCompany[] | null = null
+
+function flushCompaniesCache(list: WorkspaceCompany[]) {
+  companiesCache = list
+  fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+}
+
 export function getAllCompanies(): WorkspaceCompany[] {
+  if (companiesCache !== null) return companiesCache
   try {
     if (!fs.existsSync(STORAGE_FILE)) {
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(DEFAULT_COMPANIES, null, 2), 'utf-8')
-      return DEFAULT_COMPANIES
+      flushCompaniesCache([...DEFAULT_COMPANIES])
+      return companiesCache!
     }
     const data = fs.readFileSync(STORAGE_FILE, 'utf-8')
     const list = JSON.parse(data)
     if (!Array.isArray(list) || list.length === 0) {
-      fs.writeFileSync(STORAGE_FILE, JSON.stringify(DEFAULT_COMPANIES, null, 2), 'utf-8')
-      return DEFAULT_COMPANIES
+      flushCompaniesCache([...DEFAULT_COMPANIES])
+      return companiesCache!
     }
-    return list
+    companiesCache = list
+    return companiesCache
   } catch (err) {
     console.error('Error reading companies.json:', err)
-    return DEFAULT_COMPANIES
+    companiesCache = [...DEFAULT_COMPANIES]
+    return companiesCache
   }
 }
 
@@ -80,7 +90,7 @@ export function getCompanyById(id: string): WorkspaceCompany | undefined {
 
 export function saveCompany(company: WorkspaceCompany): WorkspaceCompany {
   try {
-    const list = getAllCompanies()
+    const list = getAllCompanies().slice()
     if (!company.id) {
       company.id = 'comp_' + Math.random().toString(36).substring(2, 9)
     }
@@ -93,7 +103,7 @@ export function saveCompany(company: WorkspaceCompany): WorkspaceCompany {
     } else {
       list.push(company)
     }
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+    flushCompaniesCache(list)
     return index >= 0 ? list[index] : company
   } catch (err) {
     console.error('Error saving company:', err)
@@ -103,8 +113,11 @@ export function saveCompany(company: WorkspaceCompany): WorkspaceCompany {
 
 export function removeCompany(id: string): boolean {
   try {
-    const list = getAllCompanies().filter((c) => c.id !== id)
-    fs.writeFileSync(STORAGE_FILE, JSON.stringify(list, null, 2), 'utf-8')
+    const prev = getAllCompanies()
+    const list = prev.filter((c) => c.id !== id)
+    if (list.length !== prev.length) {
+      flushCompaniesCache(list)
+    }
     return true
   } catch (err) {
     console.error('Error removing company:', err)

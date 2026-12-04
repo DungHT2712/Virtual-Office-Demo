@@ -41,6 +41,7 @@ import {
 } from '../stores/ShiftStore'
 import { setErrorNotice, setSuccessNotice } from '../stores/WorkspaceStore'
 import {
+  AttendanceRecord,
   HolidayType,
   ShiftAssignment,
   ShiftType,
@@ -48,6 +49,7 @@ import {
   WorkspaceUser,
 } from '../types/core'
 import {
+  EvaluatedDayShift,
   WEEKDAY_LABELS,
   evaluateAssignmentForDate,
   formatDisplayDate,
@@ -746,20 +748,6 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
     return list.filter((e) => e.id === rosterFilterUserId)
   }, [effectiveUsers, shiftAssignments, rosterFilterUserId])
 
-  const getEmployeeShiftsOnDate = (empId: string, empName: string, dateStr: string) => {
-    const now = new Date()
-    const results: ReturnType<typeof evaluateAssignmentForDate>[] = []
-    shiftAssignments.forEach((a) => {
-      const matchesUser =
-        a.userIds.includes(empId) ||
-        (a.userNames && a.userNames.some((n) => n.toLowerCase() === empName.toLowerCase()))
-      if (!matchesUser) return
-      const evaluated = evaluateAssignmentForDate(a, dateStr, now, shiftTypes, holidayTypes, workShifts)
-      if (evaluated) results.push(evaluated)
-    })
-    return results.filter((x): x is NonNullable<typeof x> => Boolean(x))
-  }
-
   const shiftRosterCursor = (delta: number) => {
     const [y, m, d] = rosterCursorDate.split('-').map(Number)
     const dt = new Date(y, m - 1, d)
@@ -813,6 +801,75 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
     }
     return cells
   }, [rosterCursorDate])
+
+  const rosterShiftsByEmpAndDate = useMemo(() => {
+    const map = new Map<string, EvaluatedDayShift[]>()
+    if (activeTab !== 4) return map
+    const now = new Date()
+    const targetDates =
+      rosterView === 'day'
+        ? [rosterCursorDate]
+        : rosterView === 'week'
+        ? weekDates.map((w) => w.dateStr)
+        : monthGridCells.map((c) => c.dateStr)
+    const uniqueDates = Array.from(new Set(targetDates))
+
+    rosterEmployees.forEach((emp) => {
+      const empNameLower = emp.name.toLowerCase()
+      const matchingAssignments = shiftAssignments.filter(
+        (a) =>
+          a.userIds.includes(emp.id) ||
+          Boolean(a.userNames?.some((n) => n.toLowerCase() === empNameLower))
+      )
+      uniqueDates.forEach((dateStr) => {
+        const results: EvaluatedDayShift[] = []
+        matchingAssignments.forEach((a) => {
+          const evaluated = evaluateAssignmentForDate(
+            a,
+            dateStr,
+            now,
+            shiftTypes,
+            holidayTypes,
+            workShifts
+          )
+          if (evaluated) results.push(evaluated)
+        })
+        map.set(`${emp.id}::${dateStr}`, results)
+      })
+    })
+    return map
+  }, [
+    activeTab,
+    rosterView,
+    rosterCursorDate,
+    weekDates,
+    monthGridCells,
+    rosterEmployees,
+    shiftAssignments,
+    shiftTypes,
+    holidayTypes,
+    workShifts,
+  ])
+
+  const attendanceByEmpAndDate = useMemo(() => {
+    const map = new Map<string, AttendanceRecord[]>()
+    if (activeTab !== 4) return map
+    rosterEmployees.forEach((emp) => {
+      const empNameLower = emp.name.toLowerCase()
+      attendanceRecords.forEach((r) => {
+        if (r.userId === emp.id || r.userName.toLowerCase() === empNameLower) {
+          const key = `${emp.id}::${r.date}`
+          const list = map.get(key)
+          if (list) list.push(r)
+          else map.set(key, [r])
+        }
+      })
+    })
+    return map
+  }, [activeTab, rosterEmployees, attendanceRecords])
+
+  const getEmployeeShiftsOnDate = (empId: string, _empName: string, dateStr: string) =>
+    rosterShiftsByEmpAndDate.get(`${empId}::${dateStr}`) || []
 
   return (
     <Dialog
@@ -1984,11 +2041,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                   <tbody>
                     {rosterEmployees.map((emp) => {
                       const items = getEmployeeShiftsOnDate(emp.id, emp.name, rosterCursorDate)
-                      const dayRecords = attendanceRecords.filter(
-                        (r) =>
-                          r.date === rosterCursorDate &&
-                          (r.userId === emp.id || r.userName.toLowerCase() === emp.name.toLowerCase())
-                      )
+                      const dayRecords = attendanceByEmpAndDate.get(`${emp.id}::${rosterCursorDate}`) || []
                       return (
                         <tr key={emp.id}>
                           <td>
@@ -2133,11 +2186,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                         </td>
                         {weekDates.map((wd) => {
                           const items = getEmployeeShiftsOnDate(emp.id, emp.name, wd.dateStr)
-                          const rec = attendanceRecords.find(
-                            (r) =>
-                              r.date === wd.dateStr &&
-                              (r.userId === emp.id || r.userName.toLowerCase() === emp.name.toLowerCase())
-                          )
+                          const rec = attendanceByEmpAndDate.get(`${emp.id}::${wd.dateStr}`)?.[0]
                           return (
                             <td
                               key={wd.dateStr}

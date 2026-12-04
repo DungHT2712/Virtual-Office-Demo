@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react'
-import styled from 'styled-components'
 import Tooltip from '@mui/material/Tooltip'
 import IconButton from '@mui/material/IconButton'
 import Chip from '@mui/material/Chip'
@@ -23,214 +22,21 @@ import {
 } from '../types/core'
 import DocumentTypeConfigDialog from './DocumentTypeConfigDialog'
 import DocumentUploadDialog from './DocumentUploadDialog'
-
-const SidebarCard = styled.div<{ $collapsed: boolean }>`
-  position: relative;
-  width: 248px;
-  background: rgba(15, 23, 42, 0.9);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
-  padding: ${(props) => (props.$collapsed ? '8px 12px' : '10px 12px')};
-  color: #f8fafc;
-  user-select: none;
-  pointer-events: auto;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  @media (max-width: 600px) {
-    width: calc(100vw - 32px);
-  }
-`
-
-const ToggleOpenPill = styled.div`
-  position: relative;
-  width: fit-content;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: rgba(15, 23, 42, 0.9);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 20px;
-  padding: 5px 12px 5px 6px;
-  color: #f8fafc;
-  cursor: pointer;
-  user-select: none;
-  pointer-events: auto;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  animation: fadeIn 0.2s ease;
-
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  &:hover {
-    background: rgba(30, 41, 59, 0.95);
-    border-color: rgba(14, 165, 233, 0.4);
-    transform: translateX(3px);
-    box-shadow: 0 6px 20px rgba(14, 165, 233, 0.25);
-
-    .chevron-icon {
-      transform: translateX(2px);
-      color: #38bdf8;
-    }
-  }
-
-  .label {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    color: #f8fafc;
-  }
-
-  .chevron-icon {
-    font-size: 16px;
-    color: #94a3b8;
-    transition: transform 0.2s ease, color 0.2s ease;
-  }
-`
-
-const HeaderRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-`
-
-const HeaderLeft = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-`
-
-const IconBadge = styled.div`
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(56, 189, 248, 0.2));
-  border: 1px solid rgba(14, 165, 233, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #38bdf8;
-`
-
-const TitleText = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  .name {
-    font-size: 13px;
-    font-weight: 700;
-    color: #f8fafc;
-    letter-spacing: 0.5px;
-  }
-`
-
-const HeaderRightGroup = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 4px;
-`
-
-const ModuleList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 2px;
-`
-
-const ModuleItem = styled.div<{ $accentColor: string }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  background: rgba(30, 41, 59, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-
-  &:hover {
-    background: rgba(30, 41, 59, 0.85);
-    border-color: ${(props) => props.$accentColor};
-    transform: translateX(2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-
-    .chevron {
-      color: ${(props) => props.$accentColor};
-      transform: translateX(2px);
-    }
-  }
-
-  .chevron {
-    color: #64748b;
-    transition: all 0.2s ease;
-  }
-`
-
-const ModuleLeft = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  overflow: hidden;
-`
-
-const ModuleIconBox = styled.div<{ $color: string; $bg: string }>`
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: ${(props) => props.$bg};
-  border: 1px solid ${(props) => props.$color}40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: ${(props) => props.$color};
-  flex-shrink: 0;
-`
-
-const ModuleTextBlock = styled.div`
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  line-height: 1.25;
-
-  .module-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #f8fafc;
-  }
-
-  .module-sub {
-    font-size: 11px;
-    color: #94a3b8;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`
-
-const FooterNote = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 4px 0 4px;
-  font-size: 10px;
-  color: #64748b;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-`
+import {
+  SidebarCard,
+  ToggleOpenPill,
+  HeaderRow,
+  HeaderLeft,
+  IconBadge,
+  TitleText,
+  HeaderRightGroup,
+  ModuleList,
+  ModuleItem,
+  ModuleLeft,
+  ModuleIconBox,
+  ModuleTextBlock,
+  FooterNote,
+} from './shared/SidebarPrimitives'
 
 interface Props {
   projects?: WorkspaceProject[]

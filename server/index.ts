@@ -1105,6 +1105,85 @@ function findUserIdByNameOrId(ws: any, parentWs: any, nameOrId?: string): string
   return null
 }
 
+function persistWorkspaceUpdates(
+  ws: StoredWorkspace | undefined,
+  targetId: string,
+  updates: Partial<StoredWorkspace>
+) {
+  const updated = updateWorkspace(targetId, updates)
+  if (!updated && ws?.name && ws.name !== targetId) {
+    return updateWorkspace(ws.name, updates)
+  }
+  return updated
+}
+
+type FamilyCollectionKey = 'projects' | 'tasks' | 'documentTypes' | 'documents'
+
+function syncCollectionToFamily<T extends { id: string }>(
+  ws: StoredWorkspace | undefined,
+  field: FamilyCollectionKey,
+  items: T[],
+  childRelevancePredicate: (item: T, child: StoredWorkspace) => boolean
+) {
+  if (!ws) return
+  if (ws.isParent === false && ws.parentWorkspaceId) {
+    const parentWs = getWorkspaceById(ws.parentWorkspaceId)
+    if (parentWs) {
+      const merged = new Map<string, T>()
+      ;((parentWs[field] as T[]) || []).forEach((x) => merged.set(x.id, x))
+      items.forEach((x) => merged.set(x.id, x))
+      persistWorkspaceUpdates(parentWs, parentWs.id || parentWs.name, {
+        [field]: Array.from(merged.values()),
+      })
+    }
+  } else if (ws.isParent !== false) {
+    const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
+    children.forEach((child) => {
+      const relevant = items.filter((item) => childRelevancePredicate(item, child))
+      if (relevant.length > 0) {
+        const merged = new Map<string, T>()
+        ;((child[field] as T[]) || []).forEach((x) => merged.set(x.id, x))
+        relevant.forEach((x) => merged.set(x.id, x))
+        updateWorkspace(child.id || child.name, { [field]: Array.from(merged.values()) })
+      }
+    })
+  }
+}
+
+function removeCollectionItemFromFamily(
+  ws: StoredWorkspace | undefined,
+  targetId: string,
+  field: FamilyCollectionKey,
+  itemId: string
+) {
+  if (!ws) return
+  const current = (ws[field] as Array<{ id: string }>) || []
+  if (current.length > 0) {
+    persistWorkspaceUpdates(ws, targetId, {
+      [field]: current.filter((x) => x.id !== itemId),
+    })
+  }
+  if (ws.isParent === false && ws.parentWorkspaceId) {
+    const parentWs = getWorkspaceById(ws.parentWorkspaceId)
+    const parentList = (parentWs?.[field] as Array<{ id: string }>) || []
+    if (parentWs && parentList.length > 0) {
+      updateWorkspace(parentWs.id || parentWs.name, {
+        [field]: parentList.filter((x) => x.id !== itemId),
+      })
+    }
+  } else if (ws.isParent !== false) {
+    const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
+    children.forEach((c) => {
+      const childList = (c[field] as Array<{ id: string }>) || []
+      if (childList.some((x) => x.id === itemId)) {
+        updateWorkspace(c.id || c.name, {
+          [field]: childList.filter((x) => x.id !== itemId),
+        })
+      }
+    })
+  }
+}
+
 // API Quản lý Module Projects & Tasks (Chuẩn Frappe ERP)
 // GET /api/workspaces/:id/projects-data
 app.get('/api/workspaces/:id/projects-data', (req, res) => {
@@ -1287,46 +1366,16 @@ app.post('/api/workspaces/:id/projects', (req, res) => {
     }
   }
 
-  const updated = updateWorkspace(targetId, updates)
-  if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, updates)
-  }
+  const updated = persistWorkspaceUpdates(ws, targetId, updates)
 
-  // Chia sẻ 2 chiều:
-  // Nếu là Workspace Con -> Cập nhật/Merge sang Workspace Cha
-  if (ws && ws.isParent === false && ws.parentWorkspaceId) {
-    const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-    if (parentWs) {
-      const parentProjMap = new Map<string, any>()
-      ;(parentWs.projects || []).forEach((p: any) => parentProjMap.set(p.id, p))
-      taggedProjects.forEach((p: any) => parentProjMap.set(p.id, p))
-      const mergedParent = Array.from(parentProjMap.values())
-      updateWorkspace(parentWs.id, { projects: mergedParent })
-      if (parentWs.name && parentWs.name !== parentWs.id) {
-        updateWorkspace(parentWs.name, { projects: mergedParent })
-      }
-    }
-  }
-
-  // Nếu là Workspace Cha -> Cập nhật sang các Workspace Con cùng công ty
-  if (ws && ws.isParent !== false) {
-    const childWorkspaces = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-    childWorkspaces.forEach((child) => {
-      const childCompId = child.companyId || child.company?.id
-      const childDepts = new Set((child.company?.departments || []).map((d: any) => d.id))
-      const relevantProjects = taggedProjects.filter((p: any) => {
-        if (p.companyId && childCompId) return p.companyId === childCompId
-        if (p.departmentId && childDepts.has(p.departmentId)) return true
-        return false
-      })
-      if (relevantProjects.length > 0) {
-        const childProjMap = new Map<string, any>()
-        ;(child.projects || []).forEach((p: any) => childProjMap.set(p.id, p))
-        relevantProjects.forEach((p: any) => childProjMap.set(p.id, p))
-        updateWorkspace(child.id, { projects: Array.from(childProjMap.values()) })
-      }
-    })
-  }
+  // Chia sẻ 2 chiều giữa Workspace Cha và Workspace Con
+  syncCollectionToFamily(ws, 'projects', taggedProjects, (p, child) => {
+    const childCompId = child.companyId || child.company?.id
+    const childDepts = new Set((child.company?.departments || []).map((d: any) => d.id))
+    if (p.companyId && childCompId) return p.companyId === childCompId
+    if (p.departmentId && childDepts.has(p.departmentId)) return true
+    return false
+  })
 
   // THÔNG BÁO GÁN USER: Bạn đã được gán cho Project [Tên Project] trong [Tên workspace]
   const parentWs = ws?.parentWorkspaceId ? getWorkspaceById(ws.parentWorkspaceId) : null
@@ -1372,46 +1421,16 @@ app.post('/api/workspaces/:id/tasks', (req, res) => {
   }
   const taggedTasks = check.data
 
-  const updated = updateWorkspace(targetId, { tasks: taggedTasks })
-  if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, { tasks: taggedTasks })
-  }
+  const updated = persistWorkspaceUpdates(ws, targetId, { tasks: taggedTasks })
 
-  // Chia sẻ 2 chiều:
-  // Nếu là Workspace Con -> Cập nhật/Merge sang Workspace Cha
-  if (ws && ws.isParent === false && ws.parentWorkspaceId) {
-    const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-    if (parentWs) {
-      const parentTaskMap = new Map<string, any>()
-      ;(parentWs.tasks || []).forEach((t: any) => parentTaskMap.set(t.id, t))
-      taggedTasks.forEach((t: any) => parentTaskMap.set(t.id, t))
-      const mergedParent = Array.from(parentTaskMap.values())
-      updateWorkspace(parentWs.id, { tasks: mergedParent })
-      if (parentWs.name && parentWs.name !== parentWs.id) {
-        updateWorkspace(parentWs.name, { tasks: mergedParent })
-      }
-    }
-  }
-
-  // Nếu là Workspace Cha -> Cập nhật sang các Workspace Con cùng công ty
-  if (ws && ws.isParent !== false) {
-    const childWorkspaces = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-    childWorkspaces.forEach((child) => {
-      const childCompId = child.companyId || child.company?.id
-      const childProjectIds = new Set((child.projects || []).map((p: any) => p.id))
-      const relevantTasks = taggedTasks.filter((t: any) => {
-        if (t.companyId && childCompId) return t.companyId === childCompId
-        if (t.projectId && childProjectIds.has(t.projectId)) return true
-        return false
-      })
-      if (relevantTasks.length > 0) {
-        const childTaskMap = new Map<string, any>()
-        ;(child.tasks || []).forEach((t: any) => childTaskMap.set(t.id, t))
-        relevantTasks.forEach((t: any) => childTaskMap.set(t.id, t))
-        updateWorkspace(child.id, { tasks: Array.from(childTaskMap.values()) })
-      }
-    })
-  }
+  // Chia sẻ 2 chiều giữa Workspace Cha và Workspace Con
+  syncCollectionToFamily(ws, 'tasks', taggedTasks, (t, child) => {
+    const childCompId = child.companyId || child.company?.id
+    const childProjectIds = new Set((child.projects || []).map((p: any) => p.id))
+    if (t.companyId && childCompId) return t.companyId === childCompId
+    if (t.projectId && childProjectIds.has(t.projectId)) return true
+    return false
+  })
 
   // THÔNG BÁO GÁN USER: Bạn đã được gán cho Task [Tên Task] trong [Tên workspace]
   const parentWs = ws?.parentWorkspaceId ? getWorkspaceById(ws.parentWorkspaceId) : null
@@ -1454,34 +1473,7 @@ app.delete('/api/workspaces/:id/projects/:projectId', (req, res) => {
     })
   }
 
-  if (ws && ws.projects) {
-    const newProjects = ws.projects.filter((p) => p.id !== projectId)
-    updateWorkspace(targetId, { projects: newProjects })
-    if (ws.name && ws.name !== targetId) {
-      updateWorkspace(ws.name, { projects: newProjects })
-    }
-
-    // Đồng bộ xóa ở cha nếu đây là con
-    if (ws.isParent === false && ws.parentWorkspaceId) {
-      const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-      if (parentWs && parentWs.projects) {
-        const parentNewProj = parentWs.projects.filter((p) => p.id !== projectId)
-        updateWorkspace(parentWs.id, { projects: parentNewProj })
-      }
-    }
-
-    // Đồng bộ xóa ở các con nếu đây là cha
-    if (ws.isParent !== false) {
-      const children = allWorkspaces.filter((w) => w.parentWorkspaceId === ws.id)
-      children.forEach((c) => {
-        if (c.projects && c.projects.some((p) => p.id === projectId)) {
-          const cNewProj = c.projects.filter((p) => p.id !== projectId)
-          updateWorkspace(c.id, { projects: cNewProj })
-        }
-      })
-    }
-  }
-
+  removeCollectionItemFromFamily(ws, targetId, 'projects', projectId)
   res.json({ success: true, message: 'Đã xóa dự án' })
 })
 
@@ -1492,32 +1484,7 @@ app.delete('/api/workspaces/:id/tasks/:taskId', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
 
-  if (ws && ws.tasks) {
-    const newTasks = ws.tasks.filter((t) => t.id !== taskId)
-    updateWorkspace(targetId, { tasks: newTasks })
-    if (ws.name && ws.name !== targetId) {
-      updateWorkspace(ws.name, { tasks: newTasks })
-    }
-
-    // Đồng bộ xóa ở cha nếu đây là con
-    if (ws.isParent === false && ws.parentWorkspaceId) {
-      const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-      if (parentWs && parentWs.tasks) {
-        updateWorkspace(parentWs.id, { tasks: parentWs.tasks.filter((t) => t.id !== taskId) })
-      }
-    }
-
-    // Đồng bộ xóa ở các con nếu đây là cha
-    if (ws.isParent !== false) {
-      const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-      children.forEach((c) => {
-        if (c.tasks && c.tasks.some((t) => t.id === taskId)) {
-          updateWorkspace(c.id, { tasks: c.tasks.filter((t) => t.id !== taskId) })
-        }
-      })
-    }
-  }
-
+  removeCollectionItemFromFamily(ws, targetId, 'tasks', taskId)
   res.json({ success: true, message: 'Đã xóa công việc' })
 })
 
@@ -1676,36 +1643,12 @@ app.post('/api/workspaces/:id/document-types', (req, res) => {
     )
   }
 
-  const updated = updateWorkspace(targetId, updates)
-  if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, updates)
-  }
+  const updated = persistWorkspaceUpdates(ws, targetId, updates)
 
-  // Đồng bộ sang cha nếu là con
-  if (ws && ws.isParent === false && ws.parentWorkspaceId) {
-    const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-    if (parentWs) {
-      const mapT = new Map<string, any>()
-      ;(parentWs.documentTypes || []).forEach((t: any) => mapT.set(t.id, t))
-      tagged.forEach((t: any) => mapT.set(t.id, t))
-      updateWorkspace(parentWs.id, { documentTypes: Array.from(mapT.values()) })
-    }
-  }
-
-  // Đồng bộ sang con nếu là cha
-  if (ws && ws.isParent !== false) {
-    const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-    children.forEach((c) => {
-      const cCompId = c.companyId || c.company?.id
-      const rel = tagged.filter((t: any) => !t.companyId || t.companyId === cCompId)
-      if (rel.length > 0) {
-        const mapT = new Map<string, any>()
-        ;(c.documentTypes || []).forEach((t: any) => mapT.set(t.id, t))
-        rel.forEach((t: any) => mapT.set(t.id, t))
-        updateWorkspace(c.id, { documentTypes: Array.from(mapT.values()) })
-      }
-    })
-  }
+  syncCollectionToFamily(ws, 'documentTypes', tagged, (t, child) => {
+    const cCompId = child.companyId || child.company?.id
+    return !t.companyId || t.companyId === cCompId
+  })
 
   res.json({ success: true, documentTypes: updated?.documentTypes || tagged })
 })
@@ -1728,36 +1671,12 @@ app.post('/api/workspaces/:id/documents', (req, res) => {
   }
   const tagged = check.data
 
-  const updated = updateWorkspace(targetId, { documents: tagged })
-  if (ws?.name && ws.name !== targetId) {
-    updateWorkspace(ws.name, { documents: tagged })
-  }
+  const updated = persistWorkspaceUpdates(ws, targetId, { documents: tagged })
 
-  // Đồng bộ sang cha nếu là con
-  if (ws && ws.isParent === false && ws.parentWorkspaceId) {
-    const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-    if (parentWs) {
-      const mapD = new Map<string, any>()
-      ;(parentWs.documents || []).forEach((d: any) => mapD.set(d.id, d))
-      tagged.forEach((d: any) => mapD.set(d.id, d))
-      updateWorkspace(parentWs.id, { documents: Array.from(mapD.values()) })
-    }
-  }
-
-  // Đồng bộ sang con nếu là cha
-  if (ws && ws.isParent !== false) {
-    const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-    children.forEach((c) => {
-      const cCompId = c.companyId || c.company?.id
-      const rel = tagged.filter((d: any) => !d.companyId || d.companyId === cCompId)
-      if (rel.length > 0) {
-        const mapD = new Map<string, any>()
-        ;(c.documents || []).forEach((d: any) => mapD.set(d.id, d))
-        rel.forEach((d: any) => mapD.set(d.id, d))
-        updateWorkspace(c.id, { documents: Array.from(mapD.values()) })
-      }
-    })
-  }
+  syncCollectionToFamily(ws, 'documents', tagged, (d, child) => {
+    const cCompId = child.companyId || child.company?.id
+    return !d.companyId || d.companyId === cCompId
+  })
 
   res.json({ success: true, documents: updated?.documents || tagged })
 })
@@ -1778,29 +1697,7 @@ app.delete('/api/workspaces/:id/document-types/:typeId', (req, res) => {
     })
   }
 
-  if (ws && ws.documentTypes) {
-    const newTypes = ws.documentTypes.filter((t) => t.id !== typeId)
-    updateWorkspace(targetId, { documentTypes: newTypes })
-    if (ws.name && ws.name !== targetId) {
-      updateWorkspace(ws.name, { documentTypes: newTypes })
-    }
-
-    if (ws.isParent === false && ws.parentWorkspaceId) {
-      const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-      if (parentWs && parentWs.documentTypes) {
-        updateWorkspace(parentWs.id, { documentTypes: parentWs.documentTypes.filter((t) => t.id !== typeId) })
-      }
-    }
-    if (ws.isParent !== false) {
-      const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-      children.forEach((c) => {
-        if (c.documentTypes && c.documentTypes.some((t) => t.id === typeId)) {
-          updateWorkspace(c.id, { documentTypes: c.documentTypes.filter((t) => t.id !== typeId) })
-        }
-      })
-    }
-  }
-
+  removeCollectionItemFromFamily(ws, targetId, 'documentTypes', typeId)
   res.json({ success: true, message: 'Đã xóa loại tài liệu' })
 })
 
@@ -1811,29 +1708,7 @@ app.delete('/api/workspaces/:id/documents/:docId', (req, res) => {
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
 
-  if (ws && ws.documents) {
-    const newDocs = ws.documents.filter((d) => d.id !== docId)
-    updateWorkspace(targetId, { documents: newDocs })
-    if (ws.name && ws.name !== targetId) {
-      updateWorkspace(ws.name, { documents: newDocs })
-    }
-
-    if (ws.isParent === false && ws.parentWorkspaceId) {
-      const parentWs = getWorkspaceById(ws.parentWorkspaceId)
-      if (parentWs && parentWs.documents) {
-        updateWorkspace(parentWs.id, { documents: parentWs.documents.filter((d) => d.id !== docId) })
-      }
-    }
-    if (ws.isParent !== false) {
-      const children = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
-      children.forEach((c) => {
-        if (c.documents && c.documents.some((d) => d.id === docId)) {
-          updateWorkspace(c.id, { documents: c.documents.filter((d) => d.id !== docId) })
-        }
-      })
-    }
-  }
-
+  removeCollectionItemFromFamily(ws, targetId, 'documents', docId)
   res.json({ success: true, message: 'Đã xóa tài liệu' })
 })
 
