@@ -112,6 +112,66 @@ export interface MeetingBooking {
   participants: string[]
 }
 
+export interface ShiftType {
+  id: string
+  name: string
+  startTime: string
+  endTime: string
+  color?: string
+  description?: string
+  createdAt?: number
+}
+
+export interface HolidayType {
+  id: string
+  name: string
+  dates: string[]
+  isDefaultVietnamHolidays: boolean
+  description?: string
+  createdAt?: number
+}
+
+export interface WorkShift {
+  id: string
+  name: string
+  isFlexible: boolean
+  shiftTypeId?: string
+  workingDays: number[]
+  holidayTypeId?: string
+  createdAt?: number
+}
+
+export interface ShiftAssignment {
+  id: string
+  userIds: string[]
+  userNames?: string[]
+  workShiftId?: string
+  isFlexible: boolean
+  shiftTypeId?: string
+  holidayTypeId?: string
+  workingDays: number[]
+  startDate: string
+  endDate: string
+  note?: string
+  createdAt?: number
+}
+
+export interface AttendanceRecord {
+  id: string
+  userId: string
+  userName: string
+  assignmentId: string
+  workShiftId?: string
+  shiftTypeId?: string
+  shiftName: string
+  isFlexible: boolean
+  date: string
+  checkInTime: string
+  checkInTimestamp: number
+  checkOutTime?: string
+  checkOutTimestamp?: number
+}
+
 export interface StoredRoomLayout {
   id: string
   roomType: string
@@ -175,6 +235,11 @@ export interface StoredWorkspace {
   floorsConfig?: string
   meetingRooms?: MeetingRoomConfig[]
   meetingBookings?: MeetingBooking[]
+  shiftTypes?: ShiftType[]
+  holidayTypes?: HolidayType[]
+  workShifts?: WorkShift[]
+  shiftAssignments?: ShiftAssignment[]
+  attendanceRecords?: AttendanceRecord[]
   chatHistory?: StoredChatMessage[]
 }
 

@@ -152,6 +152,12 @@ export default class OtherPlayer extends Player {
           this.floor = value
         }
         break
+
+      case 'pinnedChat':
+        if (typeof value === 'string') {
+          this.updatePinnedDialogBubble(value)
+        }
+        break
     }
   }
 

@@ -5,6 +5,7 @@ import CoreSidebar from './CoreSidebar'
 import ProjectSidebar from './ProjectSidebar'
 import DocumentSidebar from './DocumentSidebar'
 import UtilitySidebar from './UtilitySidebar'
+import ShiftSidebar from './ShiftSidebar'
 import { WorkspaceCompany, WorkspaceUser, WorkspaceProject, DEFAULT_COMPANY, DEFAULT_PROJECTS } from '../types/core'
 
 const LeftSidebarContainer = styled.div`
@@ -51,6 +52,7 @@ export default function LeftSidebar() {
       <ProjectSidebar company={company} users={users} onProjectsChange={setProjects} />
       <DocumentSidebar projects={projects} users={users} />
       <UtilitySidebar users={users} />
+      <ShiftSidebar users={users} />
     </LeftSidebarContainer>
   )
 }

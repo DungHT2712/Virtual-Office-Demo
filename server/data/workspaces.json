@@ -21,7 +21,7 @@
     "requireLogin": false,
     "isParent": true,
     "parentWorkspaceId": null,
-    "createdAt": 1794849278496,
+    "createdAt": 1796379786699,
     "tasks": [
       {
         "id": "task_default_1",
@@ -147,7 +147,7 @@
         "status": "active"
       }
     ],
-    "createdAt": 1794849278502,
+    "createdAt": 1796379786702,
     "chatHistory": [],
     "pendingRequests": []
   },
@@ -173,7 +173,7 @@
     "requireLogin": false,
     "isParent": true,
     "parentWorkspaceId": null,
-    "createdAt": 1794863259494,
+    "createdAt": 1796379786704,
     "rooms": [
       {
         "id": "room_1794863271073",
@@ -230,6 +230,131 @@
         "participants": [
           "abc"
         ]
+      }
+    ]
+  },
+  {
+    "id": "_YuPB-I_H",
+    "name": "abc",
+    "description": "abc",
+    "password": null,
+    "hasPassword": false,
+    "sizeType": "SMALL",
+    "width": 20,
+    "height": 20,
+    "ownerId": "usr_TXMRZB",
+    "ownerName": "Jin",
+    "shareMode": "ask",
+    "sharedUsers": [
+      "usr_TXMRZB",
+      "usr_G5N9FR"
+    ],
+    "companyId": "comp_voc",
+    "companyName": "abc",
+    "departmentId": "",
+    "departmentName": "",
+    "requireLogin": true,
+    "isParent": true,
+    "parentWorkspaceId": null,
+    "createdAt": 1796379786706,
+    "rooms": [
+      {
+        "id": "room_1795501398405",
+        "roomType": "meeting",
+        "name": "Phòng Họp 10x8 ô",
+        "gridX": 0,
+        "gridY": 0,
+        "width": 10,
+        "height": 8,
+        "doorX": 5,
+        "doorY": 7,
+        "floor": 1
+      }
+    ],
+    "furnitures": [],
+    "floorsConfig": "{\"floors\":[{\"floorNumber\":1,\"name\":\"Tầng 1\"},{\"floorNumber\":2,\"name\":\"Tầng 2\"}],\"doors\":[{\"id\":\"door_1_2\",\"fromFloor\":1,\"toFloor\":2,\"gridX\":18,\"gridY\":0}]}",
+    "users": [
+      {
+        "id": "usr_TXMRZB",
+        "name": "Jin",
+        "username": "jin",
+        "password": "",
+        "email": "jin@office.local",
+        "role": "Workspace Owner",
+        "departmentId": "dept_bod",
+        "status": "active"
+      },
+      {
+        "id": "usr_N16QYE",
+        "name": "abc",
+        "username": "abc",
+        "password": "111111",
+        "email": "abc@office.local",
+        "departmentId": "dept_bod",
+        "role": "Member",
+        "status": "active"
+      }
+    ],
+    "pendingRequests": [],
+    "meetingBookings": [
+      {
+        "id": "booking_1795501918297_l66sv",
+        "roomId": "room_1795501398405",
+        "roomName": "Phòng Họp 10x8 ô",
+        "createdAt": "24/11/2026 - 13:31:16",
+        "createdAtTimestamp": 1795501918235,
+        "host": "abc",
+        "hostId": "usr_N16QYE",
+        "reason": "ấdg",
+        "date": "2026-11-24",
+        "startTime": "13:33",
+        "endTime": "13:35",
+        "startTimestamp": 1795501980000,
+        "endTimestamp": 1795502100000,
+        "participants": []
+      }
+    ],
+    "chatHistory": [
+      {
+        "author": "abc",
+        "content": "tôi đi mua nước, tí quay lại",
+        "createdAt": 1795502539315
+      }
+    ]
+  },
+  {
+    "id": "cc2RJOd8w",
+    "name": "abc",
+    "description": "abc",
+    "password": null,
+    "hasPassword": false,
+    "sizeType": "SMALL",
+    "width": 20,
+    "height": 20,
+    "ownerId": "usr_039SKY",
+    "ownerName": "Guest",
+    "shareMode": "free",
+    "sharedUsers": [
+      "usr_039SKY"
+    ],
+    "companyId": "",
+    "companyName": "",
+    "departmentId": "",
+    "departmentName": "",
+    "requireLogin": false,
+    "isParent": true,
+    "parentWorkspaceId": null,
+    "createdAt": 1796379786707,
+    "chatHistory": [
+      {
+        "author": "Guest",
+        "content": "hi",
+        "createdAt": 1796378258789
+      },
+      {
+        "author": "Guest",
+        "content": "Ghim tin nhắn nhé",
+        "createdAt": 1796378275124
       }
     ]
   }

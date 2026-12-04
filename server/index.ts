@@ -13,6 +13,11 @@ import {
   StoredWorkspace,
   MeetingRoomConfig,
   MeetingBooking,
+  ShiftType,
+  HolidayType,
+  WorkShift,
+  ShiftAssignment,
+  AttendanceRecord,
 } from './data/workspaceStorage'
 import {
   getAllCompanies,
@@ -1923,6 +1928,267 @@ app.delete('/api/workspaces/:id/meeting-bookings/:bookingId', (req, res) => {
     message: 'Đã xóa lịch đặt phòng thành công',
     meetingBookings: newBookings,
   })
+})
+
+// ==========================================
+// API Quản Lý Ca Làm & Chấm Công (Shifts & Attendance)
+// ==========================================
+
+type ShiftCollectionKey =
+  | 'shiftTypes'
+  | 'holidayTypes'
+  | 'workShifts'
+  | 'shiftAssignments'
+  | 'attendanceRecords'
+
+function extractShiftPayload(ws?: StoredWorkspace | null) {
+  return {
+    shiftTypes: ws?.shiftTypes || [],
+    holidayTypes: ws?.holidayTypes || [],
+    workShifts: ws?.workShifts || [],
+    shiftAssignments: ws?.shiftAssignments || [],
+    attendanceRecords: ws?.attendanceRecords || [],
+  }
+}
+
+function saveAndBroadcastShiftField(
+  id: string,
+  field: ShiftCollectionKey,
+  nextList: any[]
+) {
+  const ws = getWorkspaceById(id)
+  const active = findActiveRoom(id)
+  const targetId = ws?.id || active?.roomId || id
+
+  const updated = updateWorkspace(targetId, { [field]: nextList })
+  if (ws?.name && ws.name !== targetId) {
+    updateWorkspace(ws.name, { [field]: nextList })
+  }
+
+  const payload = extractShiftPayload(updated || ({ ...ws, [field]: nextList } as StoredWorkspace))
+  if (active && typeof active.broadcast === 'function') {
+    active.broadcast('SHIFT_DATA_UPDATED', payload)
+  }
+  return payload
+}
+
+function upsertShiftArrayItem<T extends { id: string }>(
+  id: string,
+  field: ShiftCollectionKey,
+  item: T
+) {
+  const ws = getWorkspaceById(id)
+  const current = ((ws && (ws[field] as T[])) || []).slice()
+  const idx = current.findIndex((x) => x.id === item.id)
+  if (idx >= 0) {
+    current[idx] = item
+  } else {
+    current.push(item)
+  }
+  const payload = saveAndBroadcastShiftField(id, field, current)
+  return { item, payload }
+}
+
+function deleteShiftArrayItem(id: string, field: ShiftCollectionKey, itemId: string) {
+  const ws = getWorkspaceById(id)
+  const current = ((ws && (ws[field] as Array<{ id: string }>)) || []).slice()
+  const next = current.filter((x) => x.id !== itemId)
+  return saveAndBroadcastShiftField(id, field, next)
+}
+
+// GET /api/workspaces/:id/shift-data
+app.get('/api/workspaces/:id/shift-data', (req, res) => {
+  const { id } = req.params
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  res.json({ success: true, ...extractShiftPayload(ws) })
+})
+
+// POST & DELETE Loại ca làm (Shift Types)
+app.post('/api/workspaces/:id/shift-types', (req, res) => {
+  const { id } = req.params
+  const { id: itemId, name, startTime, endTime, color, description } = req.body
+  if (!name || !String(name).trim() || !startTime || !endTime) {
+    return res.status(400).json({ success: false, message: 'Tên loại ca làm, giờ bắt đầu và kết thúc là bắt buộc' })
+  }
+  const shiftType: ShiftType = {
+    id: itemId || `st_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name).trim(),
+    startTime: String(startTime),
+    endTime: String(endTime),
+    color: color || '#38bdf8',
+    description: description ? String(description).trim() : '',
+    createdAt: Date.now(),
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'shiftTypes', shiftType)
+  res.json({ success: true, shiftType: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/shift-types/:itemId', (req, res) => {
+  const payload = deleteShiftArrayItem(req.params.id, 'shiftTypes', req.params.itemId)
+  res.json({ success: true, ...payload })
+})
+
+// POST & DELETE Loại ngày nghỉ (Holiday Types)
+app.post('/api/workspaces/:id/holiday-types', (req, res) => {
+  const { id } = req.params
+  const { id: itemId, name, dates, isDefaultVietnamHolidays, description } = req.body
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ success: false, message: 'Tên loại ngày nghỉ là bắt buộc' })
+  }
+  const cleanDates = Array.isArray(dates)
+    ? Array.from(new Set(dates.map((d: any) => String(d).trim()).filter(Boolean))).sort()
+    : []
+  const holidayType: HolidayType = {
+    id: itemId || `ht_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name).trim(),
+    dates: cleanDates,
+    isDefaultVietnamHolidays: Boolean(isDefaultVietnamHolidays),
+    description: description ? String(description).trim() : '',
+    createdAt: Date.now(),
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'holidayTypes', holidayType)
+  res.json({ success: true, holidayType: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/holiday-types/:itemId', (req, res) => {
+  const payload = deleteShiftArrayItem(req.params.id, 'holidayTypes', req.params.itemId)
+  res.json({ success: true, ...payload })
+})
+
+// POST & DELETE Ca làm (Work Shifts)
+app.post('/api/workspaces/:id/work-shifts', (req, res) => {
+  const { id } = req.params
+  const { id: itemId, name, isFlexible, shiftTypeId, workingDays, holidayTypeId } = req.body
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ success: false, message: 'Tên ca làm là bắt buộc' })
+  }
+  if (!isFlexible && !shiftTypeId) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn loại ca làm hoặc chọn chấm công tự do' })
+  }
+  const workShift: WorkShift = {
+    id: itemId || `ws_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: String(name).trim(),
+    isFlexible: Boolean(isFlexible),
+    shiftTypeId: isFlexible ? undefined : shiftTypeId,
+    workingDays: Array.isArray(workingDays) ? workingDays.map(Number) : [1, 2, 3, 4, 5],
+    holidayTypeId: holidayTypeId || undefined,
+    createdAt: Date.now(),
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'workShifts', workShift)
+  res.json({ success: true, workShift: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/work-shifts/:itemId', (req, res) => {
+  const payload = deleteShiftArrayItem(req.params.id, 'workShifts', req.params.itemId)
+  res.json({ success: true, ...payload })
+})
+
+// POST & DELETE Phân ca làm (Shift Assignments)
+app.post('/api/workspaces/:id/shift-assignments', (req, res) => {
+  const { id } = req.params
+  const {
+    id: itemId,
+    userIds,
+    userNames,
+    workShiftId,
+    isFlexible,
+    shiftTypeId,
+    holidayTypeId,
+    workingDays,
+    startDate,
+    endDate,
+    note,
+  } = req.body
+  if (!Array.isArray(userIds) || userIds.length === 0) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất một nhân viên' })
+  }
+  if (!startDate || !endDate || startDate > endDate) {
+    return res.status(400).json({ success: false, message: 'Thời gian phân ca (Start - End) không hợp lệ' })
+  }
+  if (!isFlexible && !shiftTypeId) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn loại ca làm hoặc ca làm chấm công tự do' })
+  }
+  const assignment: ShiftAssignment = {
+    id: itemId || `sa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    userIds,
+    userNames: Array.isArray(userNames) ? userNames : [],
+    workShiftId: workShiftId || undefined,
+    isFlexible: Boolean(isFlexible),
+    shiftTypeId: isFlexible ? undefined : shiftTypeId,
+    holidayTypeId: holidayTypeId || undefined,
+    workingDays: Array.isArray(workingDays) ? workingDays.map(Number) : [0, 1, 2, 3, 4, 5, 6],
+    startDate: String(startDate),
+    endDate: String(endDate),
+    note: note ? String(note).trim() : '',
+    createdAt: Date.now(),
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'shiftAssignments', assignment)
+  res.json({ success: true, assignment: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/shift-assignments/:itemId', (req, res) => {
+  const payload = deleteShiftArrayItem(req.params.id, 'shiftAssignments', req.params.itemId)
+  res.json({ success: true, ...payload })
+})
+
+// POST /api/workspaces/:id/attendance/check-in
+app.post('/api/workspaces/:id/attendance/check-in', (req, res) => {
+  const { id } = req.params
+  const { userId, userName, assignmentId, workShiftId, shiftTypeId, shiftName, isFlexible, date } = req.body
+  if (!userId || !assignmentId || !date) {
+    return res.status(400).json({ success: false, message: 'Thiếu thông tin chấm công' })
+  }
+  const ws = getWorkspaceById(id)
+  const existing = (ws?.attendanceRecords || []).find(
+    (r) => r.userId === userId && r.assignmentId === assignmentId && r.date === date
+  )
+  if (existing) {
+    return res.json({ success: true, record: existing, ...extractShiftPayload(ws) })
+  }
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  const ss = String(now.getSeconds()).padStart(2, '0')
+  const record: AttendanceRecord = {
+    id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    userId,
+    userName: userName || 'Nhân viên',
+    assignmentId,
+    workShiftId: workShiftId || undefined,
+    shiftTypeId: shiftTypeId || undefined,
+    shiftName: shiftName || 'Ca làm',
+    isFlexible: Boolean(isFlexible),
+    date,
+    checkInTime: `${hh}:${mm}:${ss}`,
+    checkInTimestamp: Date.now(),
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'attendanceRecords', record)
+  res.json({ success: true, record: item, ...payload })
+})
+
+// POST /api/workspaces/:id/attendance/check-out
+app.post('/api/workspaces/:id/attendance/check-out', (req, res) => {
+  const { id } = req.params
+  const { recordId } = req.body
+  const ws = getWorkspaceById(id)
+  const existing = (ws?.attendanceRecords || []).find((r) => r.id === recordId)
+  if (!existing) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy bản ghi chấm công' })
+  }
+  const now = new Date()
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mm = String(now.getMinutes()).padStart(2, '0')
+  const ss = String(now.getSeconds()).padStart(2, '0')
+  const updatedRecord: AttendanceRecord = {
+    ...existing,
+    checkOutTime: `${hh}:${mm}:${ss}`,
+    checkOutTimestamp: Date.now(),
+  }
+  const { item, payload } = upsertShiftArrayItem(id, 'attendanceRecords', updatedRecord)
+  res.json({ success: true, record: item, ...payload })
 })
 
 // API xóa Workspace lưu trữ

@@ -315,6 +315,16 @@ export class SkyOffice extends Room<OfficeState> {
       }
     )
 
+    // when receiving updatePlayerPinnedChat message
+    this.onMessage(
+      Message.UPDATE_PLAYER_PINNED_CHAT,
+      (client, message: { pinnedChat?: string }) => {
+        const player = this.state.players.get(client.sessionId)
+        if (!player) return
+        player.pinnedChat = typeof message?.pinnedChat === 'string' ? message.pinnedChat : ''
+      }
+    )
+
     // when receiving updatePlayerCustomization message
     this.onMessage(
       Message.UPDATE_PLAYER_CUSTOMIZATION,
@@ -536,7 +546,7 @@ export class SkyOffice extends Room<OfficeState> {
       description: this.description,
     })
 
-    // Gửi ngay dữ liệu phòng họp & lịch đặt phòng họp cho client vừa join
+    // Gửi ngay dữ liệu phòng họp & lịch đặt phòng họp + ca làm cho client vừa join
     try {
       const storedWs = getWorkspaceById(this.roomId)
       if (storedWs) {
@@ -544,9 +554,16 @@ export class SkyOffice extends Room<OfficeState> {
           meetingRooms: storedWs.meetingRoomsConfig || [],
           meetingBookings: storedWs.meetingBookings || [],
         })
+        client.send('SHIFT_DATA_UPDATED', {
+          shiftTypes: storedWs.shiftTypes || [],
+          holidayTypes: storedWs.holidayTypes || [],
+          workShifts: storedWs.workShifts || [],
+          shiftAssignments: storedWs.shiftAssignments || [],
+          attendanceRecords: storedWs.attendanceRecords || [],
+        })
       }
     } catch (e) {
-      console.error('Error sending meeting data onJoin:', e)
+      console.error('Error sending meeting/shift data onJoin:', e)
     }
   }
 

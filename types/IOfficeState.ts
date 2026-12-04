@@ -25,6 +25,7 @@ export interface IPlayer extends Schema {
   floor?: number
   statusColor?: string
   statusName?: string
+  pinnedChat?: string
   onChange?: (changes: any[]) => void
 }
 

@@ -9,10 +9,17 @@ export enum MessageType {
   REGULAR_MESSAGE,
 }
 
+export interface PinnedChatMessage {
+  author: string
+  content: string
+  createdAt: number
+}
+
 export const chatSlice = createSlice({
   name: 'chat',
   initialState: {
     chatMessages: new Array<{ messageType: MessageType; chatMessage: IChatMessage }>(),
+    pinnedMessage: null as PinnedChatMessage | null,
     focused: false,
     showChat: false,
   },
@@ -51,8 +58,12 @@ export const chatSlice = createSlice({
     setShowChat: (state, action: PayloadAction<boolean>) => {
       state.showChat = action.payload
     },
+    setPinnedMessage: (state, action: PayloadAction<PinnedChatMessage | null>) => {
+      state.pinnedMessage = action.payload
+    },
     clearChat: (state) => {
       state.chatMessages = []
+      state.pinnedMessage = null
     },
   },
 })
@@ -63,6 +74,7 @@ export const {
   pushPlayerLeftMessage,
   setFocused,
   setShowChat,
+  setPinnedMessage,
   clearChat,
 } = chatSlice.actions
 

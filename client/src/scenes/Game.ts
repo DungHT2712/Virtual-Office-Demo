@@ -2498,6 +2498,10 @@ export default class Game extends Phaser.Scene {
       otherPlayer.updatePlayerNameAndStatus(newPlayer.name, newPlayer.statusColor)
     }
 
+    if (newPlayer.pinnedChat) {
+      otherPlayer.updatePinnedDialogBubble(newPlayer.pinnedChat)
+    }
+
     const isVisible = otherPlayer.floor === this.currentFloor && !store.getState().workspace.designMode
     otherPlayer.setVisible(isVisible)
     if (otherPlayer.playerContainer) {

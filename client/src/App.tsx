@@ -14,6 +14,7 @@ import WorkspaceUserInfo from './components/WorkspaceUserInfo'
 import LeftSidebar from './components/LeftSidebar'
 import MobileVirtualJoystick from './components/MobileVirtualJoystick'
 import DesignWorkspaceDialog from './components/DesignWorkspaceDialog'
+import AttendanceCheckInButton from './components/AttendanceCheckInButton'
 
 const Backdrop = styled.div`
   position: fixed;
@@ -80,10 +81,11 @@ function App() {
     <Backdrop>
       {ui}
       <DesignWorkspaceDialog />
-      {/* Render WorkspaceUserInfo and HelperButtonGroup if user is logged in and no dialogs are opened. */}
+      {/* Render WorkspaceUserInfo, AttendanceCheckInButton and HelperButtonGroup if user is logged in and no dialogs are opened. */}
       {loggedIn && !computerDialogOpen && !whiteboardDialogOpen && (
         <>
           <WorkspaceUserInfo />
+          <AttendanceCheckInButton />
           <LeftSidebar />
           <HelperButtonGroup />
         </>

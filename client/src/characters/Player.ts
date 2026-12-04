@@ -34,6 +34,9 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   statusColor = '#107c41'
   playerContainer: Phaser.GameObjects.Container
   private playerDialogBubble: Phaser.GameObjects.Container
+  private pinnedDialogBubble: Phaser.GameObjects.Container
+  private pinnedBubbleHeight = 0
+  private pinnedChatText = ''
   private timeoutID?: number
   avatarCustomization: IAvatarCustomization = {
     skinColor: '#f5cfa0',
@@ -61,7 +64,10 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.playerContainer = this.scene.add.container(this.x, this.y - 30).setDepth(5000)
 
-    // add dialogBubble to playerContainer
+    // add pinnedDialogBubble & dialogBubble to playerContainer
+    this.pinnedDialogBubble = this.scene.add.container(0, 0).setDepth(5000)
+    this.playerContainer.add(this.pinnedDialogBubble)
+
     this.playerDialogBubble = this.scene.add.container(0, 0).setDepth(5000)
     this.playerContainer.add(this.playerDialogBubble)
 
@@ -99,6 +105,9 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       }
     }
     this.layoutNameAndStatus()
+    if (this.pinnedChatText) {
+      this.updatePinnedDialogBubble(this.pinnedChatText)
+    }
   }
 
   layoutNameAndStatus() {
@@ -115,6 +124,19 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.playerStatusCircle.setPosition(Math.round(-totalWidth / 2 + radius), 0)
     this.playerName.setPosition(Math.round(-totalWidth / 2 + radius * 2 + gap + textWidth / 2), 0)
+  }
+
+  private getDialogBubbleBaseBottomY() {
+    return -Math.max(this.playerName.height, 14) / 2 - 3
+  }
+
+  private layoutDialogBubbles() {
+    if (this.pinnedBubbleHeight > 0) {
+      // Hiển thị hộp thoại chat mới ở phía trên đoạn chat đang được ghim
+      this.playerDialogBubble.setY(-(this.pinnedBubbleHeight + 6))
+    } else {
+      this.playerDialogBubble.setY(0)
+    }
   }
 
   updateDialogBubble(content: string) {
@@ -134,12 +156,14 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     // set dialogBox slightly larger than the text in it
     const innerTextHeight = innerText.height
     const innerTextWidth = innerText.width
+    const padX = 5
+    const padY = 2
+    const dialogBoxWidth = innerTextWidth + padX * 2
+    const dialogBoxHeight = innerTextHeight + padY * 2
+    const dialogBoxX = -dialogBoxWidth / 2
+    const dialogBoxY = this.getDialogBubbleBaseBottomY() - dialogBoxHeight
 
-    innerText.setY(-innerTextHeight / 2 - this.playerName.height / 2)
-    const dialogBoxWidth = innerTextWidth + 10
-    const dialogBoxHeight = innerTextHeight + 3
-    const dialogBoxX = innerText.x - innerTextWidth / 2 - 5
-    const dialogBoxY = innerText.y - innerTextHeight / 2 - 2
+    innerText.setPosition(0, dialogBoxY + dialogBoxHeight / 2)
 
     this.playerDialogBubble.add(
       this.scene.add
@@ -151,10 +175,76 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     )
     this.playerDialogBubble.add(innerText)
 
+    this.layoutDialogBubbles()
+
     // After 6 seconds, clear the dialog bubble
     this.timeoutID = window.setTimeout(() => {
       this.clearDialogBubble()
     }, 6000)
+  }
+
+  updatePinnedDialogBubble(content: string) {
+    this.clearPinnedDialogBubble()
+
+    const trimmed = (content || '').trim()
+    if (!trimmed) return
+
+    this.pinnedChatText = trimmed
+
+    // preprocessing for pinned dialog bubble text (maximum 70 characters)
+    const bubbleText = trimmed.length <= 70 ? trimmed : trimmed.substring(0, 70).concat('...')
+
+    const innerText = this.scene.add
+      .text(0, 0, bubbleText, { wordWrap: { width: 155, useAdvancedWrap: true } })
+      .setFontFamily('-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif')
+      .setFontSize(12)
+      .setResolution(3)
+      .setColor('#78350f')
+      .setOrigin(0.5)
+
+    const pinAreaWidth = 14
+    const padX = 7
+    const padY = 4
+    const boxWidth = pinAreaWidth + innerText.width + padX * 2
+    const boxHeight = Math.max(innerText.height, 14) + padY * 2
+    const boxX = -boxWidth / 2
+    const boxY = this.getDialogBubbleBaseBottomY() - boxHeight
+
+    innerText.setPosition(boxX + padX + pinAreaWidth + innerText.width / 2, boxY + boxHeight / 2)
+
+    const graphics = this.scene.add.graphics()
+    graphics
+      .fillStyle(0xfffbeb, 0.98)
+      .fillRoundedRect(boxX, boxY, boxWidth, boxHeight, 5)
+      .lineStyle(1.5, 0xf59e0b, 1)
+      .strokeRoundedRect(boxX, boxY, boxWidth, boxHeight, 5)
+
+    // Vẽ biểu tượng ghim ở bên trái đoạn chat được ghim
+    const pinX = boxX + padX + 4
+    const pinY = boxY + boxHeight / 2
+    graphics
+      .fillStyle(0xd97706, 1)
+      .fillCircle(pinX, pinY - 3, 2.6)
+      .fillStyle(0xf59e0b, 1)
+      .fillRoundedRect(pinX - 3.5, pinY - 1.5, 7, 2.4, 1)
+      .lineStyle(1.5, 0x92400e, 1)
+      .lineBetween(pinX, pinY + 0.9, pinX, pinY + 4.8)
+
+    this.pinnedDialogBubble.add(graphics)
+    this.pinnedDialogBubble.add(innerText)
+    this.pinnedBubbleHeight = boxHeight
+    this.layoutDialogBubbles()
+  }
+
+  clearPinnedDialogBubble() {
+    this.pinnedChatText = ''
+    this.pinnedBubbleHeight = 0
+    if (this.pinnedDialogBubble?.scene) {
+      this.pinnedDialogBubble.removeAll(true)
+    }
+    if (this.playerDialogBubble?.scene) {
+      this.layoutDialogBubbles()
+    }
   }
 
   refreshCustomTexture() {
@@ -182,6 +272,13 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
   private clearDialogBubble() {
     clearTimeout(this.timeoutID)
-    this.playerDialogBubble.removeAll(true)
+    if (this.playerDialogBubble?.scene) {
+      this.playerDialogBubble.removeAll(true)
+    }
+  }
+
+  destroy(fromScene?: boolean) {
+    clearTimeout(this.timeoutID)
+    super.destroy(fromScene)
   }
 }

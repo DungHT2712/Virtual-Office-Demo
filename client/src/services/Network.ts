@@ -39,6 +39,7 @@ import {
   setErrorNotice,
 } from '../stores/WorkspaceStore'
 import { setMeetingData } from '../stores/MeetingStore'
+import { setShiftData, clearShiftData } from '../stores/ShiftStore'
 
 export default class Network {
   private client: Client
@@ -200,6 +201,7 @@ export default class Network {
   async leaveRoom() {
     this.joinedPlayers.clear()
     store.dispatch(clearChat())
+    store.dispatch(clearShiftData())
     if (this.webRTC) {
       this.webRTC.destroy()
       this.webRTC = undefined
@@ -521,6 +523,11 @@ export default class Network {
       store.dispatch(setMeetingData({ meetingRooms, meetingBookings }))
       phaserEvents.emit('MEETING_DATA_UPDATED', { meetingRooms, meetingBookings })
     })
+
+    // Shift & attendance data updated notification
+    this.room.onMessage('SHIFT_DATA_UPDATED', (data) => {
+      store.dispatch(setShiftData(data))
+    })
   }
 
   // method to register event listener and call back function when a item user added
@@ -652,6 +659,13 @@ export default class Network {
     this.room?.send(Message.UPDATE_PLAYER_STATUS, {
       statusColor,
       statusName,
+    })
+  }
+
+  // method to send pinned chat message to Colyseus server
+  updatePlayerPinnedChat(pinnedChat: string) {
+    this.room?.send(Message.UPDATE_PLAYER_PINNED_CHAT, {
+      pinnedChat,
     })
   }
 

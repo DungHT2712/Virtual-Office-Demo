@@ -28,6 +28,7 @@ export class Player extends Schema implements IPlayer {
   @type('number') floor = 1
   @type('string') statusColor = '#107c41'
   @type('string') statusName = 'Sẵn sàng'
+  @type('string') pinnedChat = ''
 }
 
 export class Computer extends Schema implements IComputer {

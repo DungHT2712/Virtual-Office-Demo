@@ -284,6 +284,66 @@ export interface MeetingBooking {
   participants: string[]
 }
 
+export interface ShiftType {
+  id: string
+  name: string
+  startTime: string // HH:mm
+  endTime: string // HH:mm
+  color?: string
+  description?: string
+  createdAt?: number
+}
+
+export interface HolidayType {
+  id: string
+  name: string
+  dates: string[] // YYYY-MM-DD[]
+  isDefaultVietnamHolidays: boolean
+  description?: string
+  createdAt?: number
+}
+
+export interface WorkShift {
+  id: string
+  name: string
+  isFlexible: boolean // Chấm công tự do
+  shiftTypeId?: string
+  workingDays: number[] // 0 = CN, 1 = T2 ... 6 = T7
+  holidayTypeId?: string
+  createdAt?: number
+}
+
+export interface ShiftAssignment {
+  id: string
+  userIds: string[]
+  userNames?: string[]
+  workShiftId?: string
+  isFlexible: boolean
+  shiftTypeId?: string
+  holidayTypeId?: string
+  workingDays: number[]
+  startDate: string // YYYY-MM-DD
+  endDate: string // YYYY-MM-DD
+  note?: string
+  createdAt?: number
+}
+
+export interface AttendanceRecord {
+  id: string
+  userId: string
+  userName: string
+  assignmentId: string
+  workShiftId?: string
+  shiftTypeId?: string
+  shiftName: string
+  isFlexible: boolean
+  date: string // YYYY-MM-DD
+  checkInTime: string // HH:mm:ss
+  checkInTimestamp: number
+  checkOutTime?: string // HH:mm:ss
+  checkOutTimestamp?: number
+}
+
 export function formatCreationDateTime(date: Date = new Date()): string {
   const dd = String(date.getDate()).padStart(2, '0')
   const mm = String(date.getMonth() + 1).padStart(2, '0')

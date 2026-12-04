@@ -12,6 +12,8 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import SendIcon from '@mui/icons-material/Send'
 import SearchIcon from '@mui/icons-material/Search'
 import CloseIcon from '@mui/icons-material/Close'
+import PushPinIcon from '@mui/icons-material/PushPin'
+import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined'
 import 'emoji-mart/css/emoji-mart.css'
 import { Picker } from 'emoji-mart'
 
@@ -20,7 +22,13 @@ import Game from '../scenes/Game'
 
 import { getColorByString } from '../util'
 import { useAppDispatch, useAppSelector } from '../hooks'
-import { MessageType, setFocused, setShowChat } from '../stores/ChatStore'
+import {
+  MessageType,
+  PinnedChatMessage,
+  setFocused,
+  setPinnedMessage,
+  setShowChat,
+} from '../stores/ChatStore'
 
 const ChatContainer = styled.aside<{ $showChat: boolean }>`
   position: fixed;
@@ -122,17 +130,36 @@ const MessageRow = styled.div<{ $isMe: boolean }>`
   margin-bottom: 2px;
 `
 
-const MessageBubble = styled.div<{ $isMe: boolean }>`
+const MessageBubbleRow = styled.div<{ $isMe: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: ${(props) => (props.$isMe ? 'flex-end' : 'flex-start')};
+  gap: 4px;
+  width: 100%;
+`
+
+const MessageBubble = styled.div<{ $isMe: boolean; $isPinned?: boolean }>`
   max-width: 85%;
   padding: 6px 10px;
   border-radius: ${(props) =>
     props.$isMe ? '14px 14px 4px 14px' : '14px 14px 14px 4px'};
   background: ${(props) =>
-    props.$isMe ? '#f1f5f9' : 'rgba(30, 41, 59, 0.9)'};
+    props.$isMe
+      ? props.$isPinned
+        ? '#fffbeb'
+        : '#f1f5f9'
+      : 'rgba(30, 41, 59, 0.9)'};
   color: ${(props) => (props.$isMe ? '#0f172a' : '#f8fafc')};
   border: ${(props) =>
-    props.$isMe ? '1px solid #cbd5e1' : '1px solid rgba(255, 255, 255, 0.08)'};
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    props.$isMe
+      ? props.$isPinned
+        ? '1.5px solid #f59e0b'
+        : '1px solid #cbd5e1'
+      : '1px solid rgba(255, 255, 255, 0.08)'};
+  box-shadow: ${(props) =>
+    props.$isMe && props.$isPinned
+      ? '0 2px 10px rgba(245, 158, 11, 0.25)'
+      : '0 2px 6px rgba(0, 0, 0, 0.18)'};
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -142,7 +169,10 @@ const MessageBubble = styled.div<{ $isMe: boolean }>`
   transition: transform 0.1s ease, box-shadow 0.15s ease;
 
   &:hover {
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+    box-shadow: ${(props) =>
+      props.$isMe && props.$isPinned
+        ? '0 4px 12px rgba(245, 158, 11, 0.35)'
+        : '0 4px 10px rgba(0, 0, 0, 0.28)'};
   }
 
   .author-row {
@@ -158,6 +188,16 @@ const MessageBubble = styled.div<{ $isMe: boolean }>`
     font-weight: 700;
   }
 
+  .pinned-tag {
+    font-size: 9px;
+    font-weight: 700;
+    color: #b45309;
+    background: rgba(245, 158, 11, 0.22);
+    padding: 0 5px;
+    border-radius: 999px;
+    line-height: 1.5;
+  }
+
   .message-time {
     font-size: 9px;
     color: ${(props) => (props.$isMe ? '#64748b' : '#94a3b8')};
@@ -167,6 +207,38 @@ const MessageBubble = styled.div<{ $isMe: boolean }>`
     font-size: 12px;
     line-height: 1.4;
     color: ${(props) => (props.$isMe ? '#0f172a' : '#f1f5f9')};
+  }
+`
+
+const PinnedBanner = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.28);
+  font-size: 11px;
+
+  .pinned-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .pinned-label {
+    font-weight: 700;
+    color: #fbbf24;
+    white-space: nowrap;
+  }
+
+  .pinned-text {
+    color: #fef3c7;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 `
 
@@ -329,11 +401,15 @@ const MessageItem = ({
   messageType,
   isMe,
   myStatusColor,
+  isPinned,
+  onTogglePin,
 }: {
   chatMessage: any
   messageType: MessageType
   isMe: boolean
   myStatusColor?: string
+  isPinned?: boolean
+  onTogglePin?: () => void
 }) => {
   if (messageType !== MessageType.REGULAR_MESSAGE) {
     return (
@@ -348,38 +424,69 @@ const MessageItem = ({
 
   return (
     <MessageRow $isMe={isMe}>
-      <MessageBubble $isMe={isMe}>
-        <div className="author-row">
-          <span
-            className="author-name"
-            style={{
-              color: isMe ? '#475569' : getColorByString(chatMessage.author),
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            {isMe && myStatusColor && (
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  backgroundColor: myStatusColor,
-                  display: 'inline-block',
-                  flexShrink: 0,
-                  border: '1px solid rgba(255, 255, 255, 0.4)',
-                }}
-              />
-            )}
-            {isMe ? 'Bạn' : chatMessage.author}
-          </span>
-          <span className="message-time">
-            {chatMessage.createdAt ? dateFormatter.format(chatMessage.createdAt) : ''}
-          </span>
-        </div>
-        <div className="message-body">{chatMessage.content}</div>
-      </MessageBubble>
+      <MessageBubbleRow $isMe={isMe}>
+        {isMe && onTogglePin && (
+          <Tooltip title={isPinned ? 'Bỏ ghim khỏi nhân vật' : 'Ghim lên đầu nhân vật'}>
+            <IconButton
+              size="small"
+              aria-label={isPinned ? 'unpin message' : 'pin message'}
+              onClick={(e) => {
+                e.stopPropagation()
+                onTogglePin()
+              }}
+              sx={{
+                padding: '3px',
+                color: isPinned ? '#f59e0b' : '#64748b',
+                backgroundColor: isPinned ? 'rgba(245, 158, 11, 0.16)' : 'transparent',
+                border: isPinned ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid transparent',
+                '&:hover': {
+                  color: isPinned ? '#fbbf24' : '#f59e0b',
+                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                },
+              }}
+            >
+              {isPinned ? (
+                <PushPinIcon sx={{ fontSize: 13 }} />
+              ) : (
+                <PushPinOutlinedIcon sx={{ fontSize: 13 }} />
+              )}
+            </IconButton>
+          </Tooltip>
+        )}
+        <MessageBubble $isMe={isMe} $isPinned={isPinned}>
+          <div className="author-row">
+            {isMe && isPinned && <span className="pinned-tag">Đang ghim</span>}
+            <span
+              className="author-name"
+              style={{
+                color: isMe ? '#475569' : getColorByString(chatMessage.author),
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+              }}
+            >
+              {isMe && myStatusColor && (
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    backgroundColor: myStatusColor,
+                    display: 'inline-block',
+                    flexShrink: 0,
+                    border: '1px solid rgba(255, 255, 255, 0.4)',
+                  }}
+                />
+              )}
+              {isMe ? 'Bạn' : chatMessage.author}
+            </span>
+            <span className="message-time">
+              {chatMessage.createdAt ? dateFormatter.format(chatMessage.createdAt) : ''}
+            </span>
+          </div>
+          <div className="message-body">{chatMessage.content}</div>
+        </MessageBubble>
+      </MessageBubbleRow>
     </MessageRow>
   )
 }
@@ -397,6 +504,7 @@ export default function Chat() {
   const prevMessagesLength = useRef(0)
 
   const chatMessages = useAppSelector((state) => state.chat.chatMessages)
+  const pinnedMessage = useAppSelector((state) => state.chat.pinnedMessage)
   const focused = useAppSelector((state) => state.chat.focused)
   const showChat = useAppSelector((state) => state.chat.showChat)
   const designMode = useAppSelector((state) => state.workspace.designMode)
@@ -428,6 +536,35 @@ export default function Chat() {
       game.network.addChatMessage(val)
       game.myPlayer.updateDialogBubble(val)
     }
+  }
+
+  const isSamePinnedMessage = (a: PinnedChatMessage | null, b: any) => {
+    if (!a || !b) return false
+    return a.createdAt === b.createdAt && a.content === b.content && a.author === b.author
+  }
+
+  const handleTogglePinMessage = (chatMessage: any) => {
+    if (isSamePinnedMessage(pinnedMessage, chatMessage)) {
+      dispatch(setPinnedMessage(null))
+      game?.myPlayer?.updatePinnedDialogBubble('')
+      game?.network?.updatePlayerPinnedChat('')
+    } else {
+      const nextPinned: PinnedChatMessage = {
+        author: chatMessage.author,
+        content: chatMessage.content,
+        createdAt: chatMessage.createdAt,
+      }
+      dispatch(setPinnedMessage(nextPinned))
+      game?.myPlayer?.updatePinnedDialogBubble(chatMessage.content)
+      game?.network?.updatePlayerPinnedChat(chatMessage.content)
+    }
+  }
+
+  const handleUnpinMessage = () => {
+    if (!pinnedMessage) return
+    dispatch(setPinnedMessage(null))
+    game?.myPlayer?.updatePinnedDialogBubble('')
+    game?.network?.updatePlayerPinnedChat('')
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -524,6 +661,33 @@ export default function Chat() {
             </div>
           </ChatHeader>
 
+          {/* Thanh hiển thị tin nhắn đang ghim trên đầu nhân vật */}
+          {pinnedMessage && (
+            <PinnedBanner>
+              <div className="pinned-info">
+                <PushPinIcon sx={{ fontSize: 14, color: '#f59e0b', flexShrink: 0 }} />
+                <span className="pinned-label">Đang ghim:</span>
+                <span className="pinned-text" title={pinnedMessage.content}>
+                  {pinnedMessage.content}
+                </span>
+              </div>
+              <Tooltip title="Bỏ ghim khỏi nhân vật">
+                <IconButton
+                  size="small"
+                  aria-label="unpin current message"
+                  onClick={handleUnpinMessage}
+                  sx={{
+                    color: '#fbbf24',
+                    padding: '2px',
+                    '&:hover': { color: '#ffffff', backgroundColor: 'rgba(245, 158, 11, 0.25)' },
+                  }}
+                >
+                  <CloseIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+              </Tooltip>
+            </PinnedBanner>
+          )}
+
           {/* Thanh Search Tin Nhắn (khi mở tìm kiếm) */}
           {showSearch && (
             <SearchBarWrapper
@@ -588,12 +752,19 @@ export default function Chat() {
             {filteredMessages.length > 0 ? (
               filteredMessages.map(({ messageType, chatMessage }, index) => {
                 const isMe = Boolean(myName && chatMessage.author === myName)
+                const isPinned = isMe && isSamePinnedMessage(pinnedMessage, chatMessage)
                 return (
                   <MessageItem
                     chatMessage={chatMessage}
                     messageType={messageType}
                     isMe={isMe}
                     myStatusColor={currentStatus?.color}
+                    isPinned={isPinned}
+                    onTogglePin={
+                      isMe && messageType === MessageType.REGULAR_MESSAGE
+                        ? () => handleTogglePinMessage(chatMessage)
+                        : undefined
+                    }
                     key={index}
                   />
                 )
@@ -682,6 +853,24 @@ export default function Chat() {
             dispatch(setFocused(false))
           }}
         />
+
+        {!showChat && pinnedMessage && (
+          <Tooltip title={`Đang ghim: "${pinnedMessage.content}" — Bấm để bỏ ghim`}>
+            <IconButton
+              size="small"
+              aria-label="unpin collapsed indicator"
+              onClick={handleUnpinMessage}
+              sx={{
+                color: '#f59e0b',
+                padding: '4px',
+                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                '&:hover': { backgroundColor: 'rgba(245, 158, 11, 0.28)', color: '#fde68a' },
+              }}
+            >
+              <PushPinIcon sx={{ fontSize: 16 }} />
+            </IconButton>
+          </Tooltip>
+        )}
 
         <Tooltip title="Chèn biểu tượng cảm xúc">
           <IconButton

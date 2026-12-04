@@ -1,1 +1,23 @@
-[]
+[
+  {
+    "id": "req__YuPB-I_H_usr_G5N9FR",
+    "targetUserId": "usr_TXMRZB",
+    "type": "join_request",
+    "workspaceId": "_YuPB-I_H",
+    "workspaceName": "abc",
+    "requesterId": "usr_G5N9FR",
+    "requesterName": "Guest",
+    "status": "accepted",
+    "createdAt": 1795501718151
+  },
+  {
+    "id": "acc__YuPB-I_H_usr_G5N9FR",
+    "targetUserId": "usr_G5N9FR",
+    "type": "join_accepted",
+    "workspaceId": "_YuPB-I_H",
+    "workspaceName": "abc",
+    "message": "Yêu cầu gia nhập của bạn vào workspace [abc] đã được chấp nhận!",
+    "status": "read",
+    "createdAt": 1795501742102
+  }
+]
