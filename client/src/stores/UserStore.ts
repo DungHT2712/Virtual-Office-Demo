@@ -104,10 +104,7 @@ const storedName = storedAccount?.username || localStorage.getItem('skyoffice_pl
 const storedAvatar = storedAccount?.avatar || localStorage.getItem('skyoffice_avatar') || 'adam'
 const storedSkin = storedAccount?.skinColor || localStorage.getItem('skyoffice_skin_color') || '#f5cfa0'
 const storedHair = storedAccount?.hairColor || localStorage.getItem('skyoffice_hair_color') || '#4a3728'
-let rawOutfit = storedAccount?.outfitType || localStorage.getItem('skyoffice_outfit_type') || 'casual'
-if (rawOutfit === 'suit') rawOutfit = 'worker'
-if (rawOutfit === 'dress') rawOutfit = 'casual'
-const storedOutfitType: OutfitType = rawOutfit === 'worker' ? 'worker' : 'casual'
+const storedOutfitType: OutfitType = 'casual'
 const storedOutfitColor = localStorage.getItem('skyoffice_outfit_color') || '#3b82f6'
 
 const initialStatuses = getStoredStatuses()

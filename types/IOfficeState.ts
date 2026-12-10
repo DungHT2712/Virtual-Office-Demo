@@ -1,6 +1,6 @@
 import { Schema, ArraySchema, SetSchema, MapSchema } from '@colyseus/schema'
 
-export type OutfitType = 'casual' | 'worker' | 'suit'
+export type OutfitType = 'casual'
 export type RoomCategory = 'lounge' | 'meeting' | 'office' | 'pantry'
 export type FurnitureCategory = 'table' | 'chair' | 'computer' | 'vase' | 'whiteboard' | 'vendingmachine'
 

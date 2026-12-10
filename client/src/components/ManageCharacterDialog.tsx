@@ -44,7 +44,7 @@ const OUTFIT_PRESETS = ['#3b82f6', '#1e293b', '#dc2626', '#16a34a', '#9333ea', '
 
 const OUTFIT_TYPES: { label: string; value: OutfitType }[] = [
   { label: 'Bình thường', value: 'casual' },
-  { label: 'Worker (đồ vest)', value: 'worker' },
+  { label: 'Glasses (Đeo kính)', value: 'glasses' },
 ]
 
 const avatars = [
@@ -256,17 +256,13 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
     avatars.findIndex((a) => a.name === currentUser.avatar)
   )
 
-  let initialOutfit: OutfitType = currentUser.outfitType || 'casual'
-  if ((initialOutfit as any) === 'suit') initialOutfit = 'worker'
-  if ((initialOutfit as any) === 'dress') initialOutfit = 'casual'
-
+  const outfitType: OutfitType = 'casual'
   const [fullName, setFullName] = useState<string>(currentUser.fullName || '')
   const [username, setUsername] = useState<string>(currentUser.username || currentUser.playerName || 'Guest')
   const [phone, setPhone] = useState<string>(currentUser.phone || '')
   const [avatarIndex, setAvatarIndex] = useState<number>(initialAvatarIndex)
   const [skinColor, setSkinColor] = useState<string>(currentUser.skinColor || '#f5cfa0')
   const [hairColor, setHairColor] = useState<string>(currentUser.hairColor || '#4a3728')
-  const [outfitType, setOutfitType] = useState<OutfitType>(initialOutfit)
   const [outfitColor, setOutfitColor] = useState<string>(currentUser.outfitColor || '#3b82f6')
 
   const [saving, setSaving] = useState(false)
@@ -605,22 +601,6 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
                 onChange={(e) => setHairColor(e.target.value)}
               />
             </ColorGrid>
-          </Section>
-
-          {/* Kiểu trang phục */}
-          <Section>
-            <label>Kiểu Trang Phục (Outfit)</label>
-            <OutfitTypeRow>
-              {OUTFIT_TYPES.map((ot) => (
-                <OutfitTypeButton
-                  key={ot.value}
-                  $active={outfitType === ot.value}
-                  onClick={() => setOutfitType(ot.value)}
-                >
-                  {ot.label}
-                </OutfitTypeButton>
-              ))}
-            </OutfitTypeRow>
           </Section>
 
           {/* Màu trang phục */}

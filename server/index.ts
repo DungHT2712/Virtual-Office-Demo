@@ -230,7 +230,7 @@ app.put('/api/auth/account/:uid', (req, res) => {
     avatar: avatar || existing.avatar,
     skinColor: skinColor || existing.skinColor,
     hairColor: hairColor || existing.hairColor,
-    outfitType: outfitType === 'worker' ? 'worker' : outfitType === 'casual' ? 'casual' : existing.outfitType,
+    outfitType: 'casual',
     outfitColor: outfitColor || existing.outfitColor,
   })
 

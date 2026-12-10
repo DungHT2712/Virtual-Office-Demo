@@ -131,52 +131,10 @@ function recolorPixel(
       return { r, g, b }
     }
 
-    // Xử lý kiểu trang phục: Casual (bình thường) hoặc Worker (đồ vest)
+    // Xử lý kiểu trang phục: Casual (bình thường) hoặc Glasses (bình thường + đeo kính)
     const shade = Math.min(1.25, Math.max(0.45, l / 0.5))
 
-    if (outfitType === 'worker' || outfitType === 'suit') {
-      // ĐỒ VEST CÔNG SỞ (WORKER SUIT): Thiết kế phẳng phiu, lịch lãm, tự nhiên chuẩn pixel art
-      if (localY <= 35) {
-        // Áo vest blazer:
-        // Ở vùng ngực trước (localY 25..28), các pixel sáng là cổ áo sơ mi trắng ngà tinh tế
-        const isShirtArea = localY >= 25 && localY <= 28 && l >= 0.52 && s < 0.40
-        if (isShirtArea) {
-          const shirtShade = Math.min(1.1, Math.max(0.75, l / 0.6))
-          return {
-            r: Math.min(255, Math.round(238 * shirtShade)),
-            g: Math.min(255, Math.round(242 * shirtShade)),
-            b: Math.min(255, Math.round(250 * shirtShade)),
-          }
-        }
-
-        // Toàn bộ thân áo vest: Vải âu cao cấp đồng màu theo outfitRgb
-        const vestShade = Math.min(1.15, Math.max(0.48, l / 0.52))
-        return {
-          r: Math.min(255, Math.round(outfitRgb.r * vestShade * 0.95)),
-          g: Math.min(255, Math.round(outfitRgb.g * vestShade * 0.95)),
-          b: Math.min(255, Math.round(outfitRgb.b * vestShade * 0.95)),
-        }
-      } else if (localY === 36) {
-        // Thắt lưng da công sở (Leather belt) thanh lịch
-        const beltShade = Math.min(1.2, Math.max(0.6, l / 0.45))
-        return {
-          r: Math.min(255, Math.round(32 * beltShade)),
-          g: Math.min(255, Math.round(34 * beltShade)),
-          b: Math.min(255, Math.round(42 * beltShade)),
-        }
-      } else if (localY <= 42) {
-        // Quần âu / Quần tây công sở đồng bộ comple (Dress Trousers)
-        const pantShade = Math.min(1.1, Math.max(0.45, l / 0.48))
-        return {
-          r: Math.min(255, Math.round(outfitRgb.r * pantShade * 0.82)),
-          g: Math.min(255, Math.round(outfitRgb.g * pantShade * 0.82)),
-          b: Math.min(255, Math.round(outfitRgb.b * pantShade * 0.82)),
-        }
-      }
-      return { r, g, b }
-    }
-
-    // Casual (Quần áo bình thường): đổi màu áo (localY 25..36), quần (localY 37..42) phối màu denim hài hòa
+    // Casual & Glasses: đổi màu áo (localY 25..36), quần (localY 37..42) phối màu denim hài hòa
     if (localY <= 36) {
       return {
         r: Math.min(255, Math.round(outfitRgb.r * shade)),
@@ -195,9 +153,6 @@ function recolorPixel(
   }
 }
 
-/**
- * Xử lý thêm chi tiết trang phục nếu cần (hiện tại Worker & Casual đã được tô màu chuẩn tỉ lệ trong recolorPixel)
- */
 function applyOutfitOverlayToFrame(
   _ctx: CanvasRenderingContext2D,
   _frameX: number,
@@ -208,7 +163,7 @@ function applyOutfitOverlayToFrame(
   _outfitType: OutfitType,
   _outfitRgb: RGB
 ) {
-  // Không vẽ đè tọa độ tĩnh để bảo vệ độ tự nhiên và xoay 4 hướng của nhân vật
+  // Mặc định trang phục bình thường, không vẽ đè overlay
 }
 
 /**

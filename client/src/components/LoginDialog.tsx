@@ -34,7 +34,7 @@ const OUTFIT_PRESETS = ['#3b82f6', '#1e293b', '#dc2626', '#16a34a', '#9333ea', '
 
 const OUTFIT_TYPES: { label: string; value: OutfitType }[] = [
   { label: 'Bình thường', value: 'casual' },
-  { label: 'Worker (đồ vest)', value: 'worker' },
+  { label: 'Glasses (Đeo kính)', value: 'glasses' },
 ]
 
 const Wrapper = styled.form`
@@ -479,22 +479,6 @@ export default function LoginDialog() {
         </Left>
 
         <Center>
-          <div>
-            <CustomSectionTitle>Kiểu trang phục</CustomSectionTitle>
-            <OutfitButtonsRow>
-              {OUTFIT_TYPES.map((type) => (
-                <OutfitButton
-                  key={type.value}
-                  type="button"
-                  active={outfitType === type.value}
-                  onClick={() => setOutfitType(type.value)}
-                >
-                  {type.label}
-                </OutfitButton>
-              ))}
-            </OutfitButtonsRow>
-          </div>
-
           <div>
             <CustomSectionTitle>Màu da</CustomSectionTitle>
             <ColorRow>

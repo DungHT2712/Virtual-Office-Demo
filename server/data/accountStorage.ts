@@ -15,7 +15,7 @@ export interface UserAccount {
   avatar?: string
   skinColor?: string
   hairColor?: string
-  outfitType?: 'casual' | 'worker'
+  outfitType?: 'casual'
   outfitColor?: string
   createdAt: number
 }
@@ -41,7 +41,7 @@ function buildDefaultAdminAccount(): UserAccount {
     avatar: 'adam',
     skinColor: '#f5cfa0',
     hairColor: '#1c1c1c',
-    outfitType: 'worker',
+    outfitType: 'casual',
     outfitColor: '#1e293b',
     createdAt: 1700000000000,
   }
