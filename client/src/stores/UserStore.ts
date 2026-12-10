@@ -73,6 +73,7 @@ export interface AccountProfile {
   fullName: string
   username: string
   phone: string
+  isAdmin?: boolean
   avatar?: string
   skinColor?: string
   hairColor?: string
@@ -120,6 +121,7 @@ export const userSlice = createSlice({
     backgroundMode: getInitialBackgroundMode(),
     userId: storedUserId,
     accountAuthenticated: Boolean(storedAccount),
+    isAdmin: Boolean(storedAccount?.isAdmin || storedAccount?.phone === 'admin'),
     fullName: storedAccount?.fullName || '',
     username: storedAccount?.username || '',
     phone: storedAccount?.phone || '',
@@ -284,6 +286,7 @@ export const userSlice = createSlice({
     setAccountSession: (state, action: PayloadAction<AccountProfile>) => {
       const acc = action.payload
       state.accountAuthenticated = true
+      state.isAdmin = Boolean(acc.isAdmin || acc.phone === 'admin')
       state.userId = acc.uid
       state.fullName = acc.fullName
       state.username = acc.username
@@ -306,6 +309,7 @@ export const userSlice = createSlice({
     },
     logoutAccount: (state) => {
       state.accountAuthenticated = false
+      state.isAdmin = false
       state.fullName = ''
       state.username = ''
       state.phone = ''

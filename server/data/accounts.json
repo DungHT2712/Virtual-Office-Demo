@@ -1,5 +1,19 @@
 [
   {
+    "uid": "usr_ADMIN",
+    "fullName": "Administrator",
+    "username": "admin",
+    "phone": "admin",
+    "passwordHash": "$2b$10$weIY6s4tAUEUtkQDCfziMOb4gjCphs0sXFFaxKzvGHgJrmVYIpyRy",
+    "isAdmin": true,
+    "avatar": "adam",
+    "skinColor": "#f5cfa0",
+    "hairColor": "#1c1c1c",
+    "outfitType": "worker",
+    "outfitColor": "#1e293b",
+    "createdAt": 1700000000000
+  },
+  {
     "uid": "usr_IDEQYR",
     "fullName": "abc",
     "username": "abc",

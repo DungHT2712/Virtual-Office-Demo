@@ -510,50 +510,62 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
 
         {/* Cột Phải: Thông tin tài khoản & Change Skin */}
         <ControlsColumn>
-          <AccountGrid>
-            <TextField
-              label="UID"
-              size="small"
-              value={currentUser.userId || ''}
-              InputProps={{
-                readOnly: true,
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <Tooltip title={copiedUid ? 'Đã sao chép!' : 'Sao chép UID'}>
-                      <IconButton size="small" onClick={handleCopyUid} sx={{ color: copiedUid ? '#34d399' : '#38bdf8' }}>
-                        <ContentCopyIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Tooltip>
-                  </InputAdornment>
-                ),
-              }}
-              sx={inputSx}
-            />
+          {currentUser.accountAuthenticated ? (
+            <AccountGrid>
+              <TextField
+                label="UID"
+                size="small"
+                value={currentUser.userId || ''}
+                InputProps={{
+                  readOnly: true,
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <Tooltip title={copiedUid ? 'Đã sao chép!' : 'Sao chép UID'}>
+                        <IconButton size="small" onClick={handleCopyUid} sx={{ color: copiedUid ? '#34d399' : '#38bdf8' }}>
+                          <ContentCopyIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      </Tooltip>
+                    </InputAdornment>
+                  ),
+                }}
+                sx={inputSx}
+              />
+              <TextField
+                label="Username (Hiển thị trong Workspace)"
+                size="small"
+                value={username}
+                placeholder="Nhập username..."
+                onChange={(e) => setUsername(e.target.value)}
+                sx={inputSx}
+              />
+              <TextField
+                label="Full name"
+                size="small"
+                value={fullName}
+                placeholder="Nhập họ và tên..."
+                onChange={(e) => setFullName(e.target.value)}
+                sx={inputSx}
+              />
+              <TextField
+                label="Phone"
+                size="small"
+                value={phone}
+                placeholder="Nhập số điện thoại..."
+                onChange={(e) => setPhone(e.target.value)}
+                sx={inputSx}
+              />
+            </AccountGrid>
+          ) : (
             <TextField
               label="Username (Hiển thị trong Workspace)"
               size="small"
+              fullWidth
               value={username}
               placeholder="Nhập username..."
               onChange={(e) => setUsername(e.target.value)}
               sx={inputSx}
             />
-            <TextField
-              label="Full name"
-              size="small"
-              value={fullName}
-              placeholder="Nhập họ và tên..."
-              onChange={(e) => setFullName(e.target.value)}
-              sx={inputSx}
-            />
-            <TextField
-              label="Phone"
-              size="small"
-              value={phone}
-              placeholder="Nhập số điện thoại..."
-              onChange={(e) => setPhone(e.target.value)}
-              sx={inputSx}
-            />
-          </AccountGrid>
+          )}
 
           {/* Màu da */}
           <Section>

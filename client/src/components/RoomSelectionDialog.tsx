@@ -251,6 +251,9 @@ export default function RoomSelectionDialog() {
   const lobbyJoined = useAppSelector((state) => state.room.lobbyJoined)
   const currentUser = useAppSelector((state) => state.user)
   const [unreadCount, setUnreadCount] = useUnreadNotificationCount(currentUser.userId)
+  const isAdminAccount = Boolean(
+    currentUser.accountAuthenticated && (currentUser.isAdmin || currentUser.phone === 'admin')
+  )
 
   return (
     <>
@@ -273,9 +276,9 @@ export default function RoomSelectionDialog() {
 
       <Backdrop>
         <Wrapper>
-          {showCharacterDialog ? (
+          {!isAdminAccount && showCharacterDialog ? (
             <ManageCharacterDialog onBack={() => setShowCharacterDialog(false)} />
-          ) : showCreateRoomForm ? (
+          ) : !isAdminAccount && showCreateRoomForm ? (
             <CustomRoomWrapper>
               <TitleWrapper>
                 <IconButton className="back-button" onClick={() => setShowCreateRoomForm(false)}>
@@ -286,7 +289,7 @@ export default function RoomSelectionDialog() {
               </TitleWrapper>
               <CreateRoomForm />
             </CustomRoomWrapper>
-          ) : showCustomRoom ? (
+          ) : !isAdminAccount && showCustomRoom ? (
             <CustomRoomWrapper>
               <TitleWrapper>
                 <IconButton className="back-button" onClick={() => setShowCustomRoom(false)}>
@@ -353,53 +356,58 @@ export default function RoomSelectionDialog() {
                       {currentUser.username || currentUser.playerName || 'Guest'}
                     </div>
                     <div className="model">
-                      {currentUser.fullName ? `${currentUser.fullName} • ` : ''}
-                      Nhân vật: <strong>{currentUser.avatar?.toUpperCase() || 'ADAM'}</strong> ({currentUser.outfitType || 'casual'})
+                      {isAdminAccount
+                        ? 'Quản trị viên hệ thống (Chỉ truy cập Database)'
+                        : `${currentUser.fullName ? `${currentUser.fullName} • ` : ''}Nhân vật: ${(currentUser.avatar || 'ADAM').toUpperCase()} (${currentUser.outfitType || 'casual'})`}
                     </div>
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <Tooltip title="Xem Thông Báo & Yêu Cầu">
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={
-                        <Badge badgeContent={unreadCount} color="error">
-                          <NotificationsIcon style={{ fontSize: 18 }} />
-                        </Badge>
-                      }
-                      onClick={() => setShowNotificationDialog(true)}
-                      sx={{
-                        color: unreadCount > 0 ? '#38bdf8' : '#cbd5e1',
-                        borderColor: unreadCount > 0 ? '#38bdf8' : 'rgba(255, 255, 255, 0.2)',
-                        textTransform: 'none',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        background: unreadCount > 0 ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                        '&:hover': {
-                          background: 'rgba(56, 189, 248, 0.25)',
-                          borderColor: '#38bdf8',
-                        },
-                      }}
-                    >
-                      Thông Báo {unreadCount > 0 && `(${unreadCount})`}
-                    </Button>
-                  </Tooltip>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<EditIcon />}
-                    onClick={() => setShowCharacterDialog(true)}
-                    sx={{
-                      color: '#38bdf8',
-                      borderColor: 'rgba(56, 189, 248, 0.4)',
-                      textTransform: 'none',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    Manage Account
-                  </Button>
+                  {!isAdminAccount && (
+                    <>
+                      <Tooltip title="Xem Thông Báo & Yêu Cầu">
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={
+                            <Badge badgeContent={unreadCount} color="error">
+                              <NotificationsIcon style={{ fontSize: 18 }} />
+                            </Badge>
+                          }
+                          onClick={() => setShowNotificationDialog(true)}
+                          sx={{
+                            color: unreadCount > 0 ? '#38bdf8' : '#cbd5e1',
+                            borderColor: unreadCount > 0 ? '#38bdf8' : 'rgba(255, 255, 255, 0.2)',
+                            textTransform: 'none',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            background: unreadCount > 0 ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                            '&:hover': {
+                              background: 'rgba(56, 189, 248, 0.25)',
+                              borderColor: '#38bdf8',
+                            },
+                          }}
+                        >
+                          Thông Báo {unreadCount > 0 && `(${unreadCount})`}
+                        </Button>
+                      </Tooltip>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<EditIcon />}
+                        onClick={() => setShowCharacterDialog(true)}
+                        sx={{
+                          color: '#38bdf8',
+                          borderColor: 'rgba(56, 189, 248, 0.4)',
+                          textTransform: 'none',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        Manage Account
+                      </Button>
+                    </>
+                  )}
                   {currentUser.accountAuthenticated ? (
                     <Tooltip title="Đăng xuất tài khoản">
                       <IconButton
@@ -444,69 +452,44 @@ export default function RoomSelectionDialog() {
                 </div>
               </ProfileBanner>
 
-              {/* 2 LỰA CHỌN CHÍNH Ở TRANG CHỦ */}
-              <CardGrid>
-                <ActionCard
-                  onClick={() => setShowCreateRoomForm(true)}
-                >
-                  <div className="icon-wrapper">
-                    <AddBusinessIcon fontSize="inherit" />
-                  </div>
-                  <h3>New Workspace</h3>
-                  <p>
-                    Khởi tạo văn phòng mới với diện tích tùy chỉnh (Nhỏ 20x20, Vừa 50x50, Lớn 70x70, Siêu lớn 100x100).
-                  </p>
-                </ActionCard>
+              {isAdminAccount ? (
+                <CardGrid style={{ gridTemplateColumns: '1fr' }}>
+                  <ActionCard onClick={() => setShowDatabaseDialog(true)}>
+                    <div
+                      className="icon-wrapper"
+                      style={{ background: 'rgba(16, 185, 129, 0.16)', color: '#34d399' }}
+                    >
+                      <StorageIcon fontSize="inherit" />
+                    </div>
+                    <h3>Connect to Database</h3>
+                    <p>
+                      Quản trị trực tiếp dữ liệu hệ thống (Workspaces, Companies, Users).
+                    </p>
+                  </ActionCard>
+                </CardGrid>
+              ) : (
+                <CardGrid>
+                  <ActionCard onClick={() => setShowCreateRoomForm(true)}>
+                    <div className="icon-wrapper">
+                      <AddBusinessIcon fontSize="inherit" />
+                    </div>
+                    <h3>New Workspace</h3>
+                    <p>
+                      Khởi tạo văn phòng mới với diện tích tùy chỉnh (Nhỏ 20x20, Vừa 50x50, Lớn 70x70, Siêu lớn 100x100).
+                    </p>
+                  </ActionCard>
 
-                <ActionCard
-                  onClick={() => setShowCustomRoom(true)}
-                >
-                  <div className="icon-wrapper" style={{ background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc' }}>
-                    <CorporateFareIcon fontSize="inherit" />
-                  </div>
-                  <h3>Manage Workspace</h3>
-                  <p>
-                    Quản lý và tham gia danh sách các Workspace riêng đang hoạt động.
-                  </p>
-                </ActionCard>
-              </CardGrid>
-
-              <div
-                style={{
-                  marginTop: 18,
-                  paddingTop: 14,
-                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                  Truy cập trực tiếp toàn bộ dữ liệu dự án (bao gồm dữ liệu ẩn, phòng con & cache)
-                </span>
-                <Button
-                  variant="outlined"
-                  startIcon={<StorageIcon />}
-                  onClick={() => setShowDatabaseDialog(true)}
-                  sx={{
-                    color: '#34d399',
-                    borderColor: 'rgba(16, 185, 129, 0.45)',
-                    background: 'rgba(16, 185, 129, 0.08)',
-                    textTransform: 'none',
-                    fontWeight: 700,
-                    borderRadius: '10px',
-                    px: 2,
-                    '&:hover': {
-                      background: 'rgba(16, 185, 129, 0.18)',
-                      borderColor: '#34d399',
-                    },
-                  }}
-                >
-                  Connect to Database
-                </Button>
-              </div>
+                  <ActionCard onClick={() => setShowCustomRoom(true)}>
+                    <div className="icon-wrapper" style={{ background: 'rgba(168, 85, 247, 0.15)', color: '#c084fc' }}>
+                      <CorporateFareIcon fontSize="inherit" />
+                    </div>
+                    <h3>Manage Workspace</h3>
+                    <p>
+                      Quản lý và tham gia danh sách các Workspace riêng đang hoạt động.
+                    </p>
+                  </ActionCard>
+                </CardGrid>
+              )}
             </>
           )}
         </Wrapper>

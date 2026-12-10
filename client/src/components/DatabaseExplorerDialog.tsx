@@ -15,6 +15,12 @@ import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import InputAdornment from '@mui/material/InputAdornment'
 import CircularProgress from '@mui/material/CircularProgress'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import MuiTableContainer from '@mui/material/TableContainer'
 
 import StorageIcon from '@mui/icons-material/Storage'
 import CloseIcon from '@mui/icons-material/Close'
@@ -27,6 +33,7 @@ import SearchIcon from '@mui/icons-material/Search'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import FolderSpecialIcon from '@mui/icons-material/FolderSpecial'
 import ApartmentIcon from '@mui/icons-material/Apartment'
+import PeopleIcon from '@mui/icons-material/People'
 import NotificationsIcon from '@mui/icons-material/Notifications'
 import DnsIcon from '@mui/icons-material/Dns'
 import WebAssetIcon from '@mui/icons-material/WebAsset'
@@ -374,17 +381,20 @@ interface BrowserStorageEntry {
 interface DatabaseOverview {
   workspaces: any[]
   companies: any[]
+  users?: any[]
   notifications: any[]
   activeRooms: any[]
   stats: {
     workspaceCount: number
     hiddenWorkspaceCount: number
     companyCount: number
+    userCount?: number
     notificationCount: number
     activeRoomCount: number
     fileSizes: {
       workspacesBytes: number
       companiesBytes: number
+      accountsBytes?: number
       notificationsBytes: number
     }
   }
@@ -654,6 +664,14 @@ export default function DatabaseExplorerDialog({
     return list.filter((c) => JSON.stringify(c).toLowerCase().includes(q))
   }, [overview, q])
 
+  const filteredUsers = useMemo(() => {
+    const list = (overview?.users || []).filter(
+      (u) => !u.isAdmin && u.phone !== 'admin' && u.uid !== 'usr_ADMIN'
+    )
+    if (!q) return list
+    return list.filter((u) => JSON.stringify(u).toLowerCase().includes(q))
+  }, [overview, q])
+
   const filteredNotifications = useMemo(() => {
     const list = overview?.notifications || []
     if (!q) return list
@@ -771,6 +789,26 @@ export default function DatabaseExplorerDialog({
     })
   }
 
+  const handleDeleteUser = (usr: any) => {
+    setConfirmState({
+      title: 'Xóa User khỏi Database',
+      message: `Xóa tài khoản "${usr.fullName || usr.username}" (UID: ${usr.uid}, Phone: ${usr.phone}) khỏi hệ thống?`,
+      onConfirm: () =>
+        runMutation(async () => {
+          const res = await fetch(`/api/database/users/${encodeURIComponent(usr.uid)}`, {
+            method: 'DELETE',
+          })
+          const data = await res.json()
+          if (!res.ok || !data.success) throw new Error(data.message || 'Lỗi xóa user')
+          if (currentUserId && usr.uid === currentUserId) {
+            localStorage.removeItem('skyoffice_account_profile')
+          }
+          onDataChanged?.()
+          showSuccess(`Đã xóa user "${usr.username || usr.uid}"`)
+        }),
+    })
+  }
+
   const handleDeleteNotification = (notif: any) => {
     setConfirmState({
       title: 'Xóa Thông báo khỏi Database',
@@ -820,11 +858,12 @@ export default function DatabaseExplorerDialog({
   }
 
   const handleClearTable = (
-    target: 'workspaces' | 'companies' | 'notifications' | 'activeRooms' | 'browser' | 'all'
+    target: 'workspaces' | 'companies' | 'users' | 'notifications' | 'activeRooms' | 'browser' | 'all'
   ) => {
     const labels: Record<string, string> = {
       workspaces: 'toàn bộ Workspaces (kể cả phòng con bị ẩn & phòng đang chạy)',
       companies: 'toàn bộ Công ty (Companies)',
+      users: 'toàn bộ Tài khoản người dùng (Users)',
       notifications: 'toàn bộ Thông báo (Notifications)',
       activeRooms: 'toàn bộ Active Rooms đang chạy trên server',
       browser: 'toàn bộ dữ liệu cached trong localStorage & sessionStorage',
@@ -881,6 +920,7 @@ export default function DatabaseExplorerDialog({
   const totalServerBytes =
     (overview?.stats.fileSizes.workspacesBytes || 0) +
     (overview?.stats.fileSizes.companiesBytes || 0) +
+    (overview?.stats.fileSizes.accountsBytes || 0) +
     (overview?.stats.fileSizes.notificationsBytes || 0)
 
   return (
@@ -940,22 +980,6 @@ export default function DatabaseExplorerDialog({
             >
               Làm mới
             </Button>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<DeleteForeverIcon />}
-              onClick={() => handleClearTable('all')}
-              disabled={busy}
-              sx={{
-                background: 'linear-gradient(135deg, #ef4444, #b91c1c)',
-                color: '#ffffff',
-                textTransform: 'none',
-                fontWeight: 700,
-                '&:hover': { background: '#dc2626' },
-              }}
-            >
-              Xóa hết toàn bộ DB
-            </Button>
             <IconButton onClick={onClose} sx={{ color: '#94a3b8', '&:hover': { color: '#ffffff' } }}>
               <CloseIcon />
             </IconButton>
@@ -994,6 +1018,11 @@ export default function DatabaseExplorerDialog({
             icon={<ApartmentIcon sx={{ fontSize: 17 }} />}
             iconPosition="start"
             label={`Companies (${overview?.stats.companyCount ?? 0})`}
+          />
+          <Tab
+            icon={<PeopleIcon sx={{ fontSize: 17 }} />}
+            iconPosition="start"
+            label={`Users (${overview?.stats.userCount ?? 0})`}
           />
         </Tabs>
 
@@ -1060,7 +1089,7 @@ export default function DatabaseExplorerDialog({
                 startIcon={<DeleteSweepIcon />}
                 disabled={busy}
                 onClick={() => {
-                  const targets = ['workspaces', 'companies'] as const
+                  const targets = ['workspaces', 'companies', 'users'] as const
                   handleClearTable(targets[activeTab] || 'workspaces')
                 }}
                 sx={{
@@ -1394,6 +1423,123 @@ export default function DatabaseExplorerDialog({
                         </ActionGroup>
                       </RecordRow>
                     ))
+                  )}
+                </TableContainer>
+              )}
+
+              {/* TAB 2: USERS */}
+              {activeTab === 2 && (
+                <TableContainer>
+                  {filteredUsers.length === 0 ? (
+                    <Alert severity="info" sx={{ background: 'rgba(30,41,59,0.7)', color: '#cbd5e1' }}>
+                      Chưa có tài khoản người dùng nào trong accounts.json.
+                    </Alert>
+                  ) : (
+                    <MuiTableContainer
+                      sx={{
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                        borderRadius: '10px',
+                      }}
+                    >
+                      <Table size="small">
+                        <TableHead>
+                          <TableRow
+                            sx={{
+                              background: 'rgba(30, 41, 59, 0.85)',
+                              '& th': {
+                                color: '#94a3b8',
+                                fontWeight: 700,
+                                fontSize: '12px',
+                                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                                py: 1.25,
+                              },
+                            }}
+                          >
+                            <TableCell>UID</TableCell>
+                            <TableCell>Full Name</TableCell>
+                            <TableCell>Username</TableCell>
+                            <TableCell align="right">Action</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {filteredUsers.map((usr) => (
+                            <TableRow
+                              key={usr.uid}
+                              sx={{
+                                '&:hover': { background: 'rgba(30, 41, 59, 0.5)' },
+                                '& td': {
+                                  color: '#f8fafc',
+                                  fontSize: '13px',
+                                  borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                                  py: 1.1,
+                                },
+                              }}
+                            >
+                              <TableCell>
+                                <code
+                                  style={{
+                                    background: 'rgba(168, 85, 247, 0.16)',
+                                    color: '#d8b4fe',
+                                    padding: '2px 7px',
+                                    borderRadius: 5,
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {usr.uid}
+                                </code>
+                              </TableCell>
+                              <TableCell sx={{ fontWeight: 600 }}>{usr.fullName || '-'}</TableCell>
+                              <TableCell sx={{ color: '#38bdf8 !important', fontWeight: 600 }}>
+                                {usr.username || '-'}
+                              </TableCell>
+                              <TableCell align="right">
+                                <ActionGroup style={{ justifyContent: 'flex-end' }}>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    startIcon={<VisibilityIcon sx={{ fontSize: 16 }} />}
+                                    onClick={() =>
+                                      setViewRecord({
+                                        title: `User: ${usr.fullName || usr.username}`,
+                                        subtitle: `UID: ${usr.uid} • Phone: ${usr.phone || '-'}`,
+                                        data: usr,
+                                        onDelete: () => handleDeleteUser(usr),
+                                      })
+                                    }
+                                    sx={{
+                                      textTransform: 'none',
+                                      fontSize: 12,
+                                      color: '#38bdf8',
+                                      borderColor: 'rgba(56,189,248,0.4)',
+                                    }}
+                                  >
+                                    Xem
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="error"
+                                    startIcon={<DeleteOutlineIcon sx={{ fontSize: 16 }} />}
+                                    disabled={busy}
+                                    onClick={() => handleDeleteUser(usr)}
+                                    sx={{
+                                      textTransform: 'none',
+                                      fontSize: 12,
+                                      color: '#fca5a5',
+                                      borderColor: 'rgba(239,68,68,0.45)',
+                                    }}
+                                  >
+                                    Xóa
+                                  </Button>
+                                </ActionGroup>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </MuiTableContainer>
                   )}
                 </TableContainer>
               )}

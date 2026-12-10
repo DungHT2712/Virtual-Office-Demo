@@ -75,11 +75,15 @@ import {
   removeNotificationsForWorkspaceAndUser,
 } from './data/notificationStorage'
 import {
+  clearAllAccounts,
   createAccount,
   findAccountByPhone,
   findAccountByUid,
   generateUniqueUid,
+  getAccountStorageFilePath,
+  getAllAccounts,
   normalizePhone,
+  removeAccount,
   sanitizeAccount,
   updateAccount,
 } from './data/accountStorage'
@@ -2705,6 +2709,9 @@ app.get('/api/database/overview', (_req, res) => {
     const rawWorkspaces = getAllWorkspaces()
     const workspaces = rawWorkspaces.map(sanitizeWorkspace)
     const companies = getAllCompanies()
+    const users = getAllAccounts()
+      .filter((a) => !a.isAdmin && a.phone !== 'admin' && a.uid !== 'usr_ADMIN')
+      .map(sanitizeAccount)
     const notifications = getAllNotifications()
 
     const allRooms = (matchMaker as any).rooms || {}
@@ -2734,17 +2741,20 @@ app.get('/api/database/overview', (_req, res) => {
       success: true,
       workspaces,
       companies,
+      users,
       notifications,
       activeRooms,
       stats: {
         workspaceCount: workspaces.length,
         hiddenWorkspaceCount,
         companyCount: companies.length,
+        userCount: users.length,
         notificationCount: notifications.length,
         activeRoomCount: activeRooms.length,
         fileSizes: {
           workspacesBytes: getSafeFileSize(getWorkspaceStorageFilePath()),
           companiesBytes: getSafeFileSize(getCompanyStorageFilePath()),
+          accountsBytes: getSafeFileSize(getAccountStorageFilePath()),
           notificationsBytes: getSafeFileSize(getNotificationStorageFilePath()),
         },
       },
@@ -2943,6 +2953,17 @@ app.delete('/api/database/companies/:id', (req, res) => {
   res.json({ success: true, message: 'Đã xóa công ty khỏi Database' })
 })
 
+// DELETE /api/database/users/:uid: Xóa 1 user khỏi accounts.json
+app.delete('/api/database/users/:uid', (req, res) => {
+  const { uid } = req.params
+  const target = findAccountByUid(uid)
+  if (target && (target.isAdmin || target.phone === 'admin')) {
+    return res.status(403).json({ success: false, message: 'Không thể xóa tài khoản Admin mặc định' })
+  }
+  removeAccount(uid)
+  res.json({ success: true, message: 'Đã xóa User khỏi Database' })
+})
+
 // DELETE /api/database/notifications/:id: Xóa 1 thông báo bất kỳ
 app.delete('/api/database/notifications/:id', (req, res) => {
   const { id } = req.params
@@ -2964,7 +2985,7 @@ app.delete('/api/database/active-rooms/:roomId', async (req, res) => {
 // POST /api/database/clear: Xóa hết theo từng bảng hoặc toàn bộ DB
 app.post('/api/database/clear', async (req, res) => {
   const { target } = req.body || {}
-  if (!['workspaces', 'companies', 'notifications', 'activeRooms', 'all'].includes(target)) {
+  if (!['workspaces', 'companies', 'users', 'notifications', 'activeRooms', 'all'].includes(target)) {
     return res.status(400).json({ success: false, message: 'Target xóa hết không hợp lệ' })
   }
 
@@ -2976,6 +2997,10 @@ app.post('/api/database/clear', async (req, res) => {
     if (target === 'workspaces' || target === 'all') {
       clearAllWorkspaces()
       clearAllNotifications()
+    }
+
+    if (target === 'users' || target === 'all') {
+      clearAllAccounts()
     }
 
     if (target === 'companies' || target === 'all') {
