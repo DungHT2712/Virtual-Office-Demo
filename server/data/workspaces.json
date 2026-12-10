@@ -1,1 +1,40 @@
-[]
+[
+  {
+    "id": "hoYUHxTuC",
+    "name": "abc",
+    "description": "abc",
+    "password": null,
+    "hasPassword": false,
+    "sizeType": "SMALL",
+    "width": 20,
+    "height": 20,
+    "ownerId": "usr_ADMIN",
+    "ownerName": "admin",
+    "shareMode": "free",
+    "sharedUsers": [
+      "usr_ADMIN"
+    ],
+    "companyId": "",
+    "companyName": "",
+    "departmentId": "",
+    "departmentName": "",
+    "requireLogin": false,
+    "isParent": true,
+    "parentWorkspaceId": null,
+    "users": [
+      {
+        "id": "usr_IDEQYR",
+        "name": "abc",
+        "username": "abc",
+        "phone": "0111111111",
+        "email": "abc@office.local",
+        "companyId": "",
+        "role": "Employee",
+        "userType": "Employee",
+        "designation": "",
+        "status": "active"
+      }
+    ],
+    "createdAt": 1796911722897
+  }
+]

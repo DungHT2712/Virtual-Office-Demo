@@ -319,7 +319,7 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
                             : workspaceConfig.companyName
                           : 'Chưa gắn công ty'}
                         {' • '}
-                        {workspaceConfig.requireLogin ? 'Cần đăng nhập' : 'Tự do'}
+                        {workspaceConfig.requireLogin ? 'Chỉ dành cho User' : 'Tự do'}
                       </span>
                     </ModuleTextBlock>
                   </ModuleLeft>

@@ -37,6 +37,7 @@ import {
   DialogSectionCard as SectionCard,
   DialogCardTitle,
   DialogFormGrid as FormGrid,
+  FormPopupDialog,
 } from './shared/DialogPrimitives'
 
 const StyledDialog = styled(StyledConfigDialog).attrs({
@@ -436,17 +437,67 @@ export default function ProjectConfigDialog({
           </Alert>
         )}
 
-        {isEditing ? (
-          <SectionCard>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1 }}>
+            <TextField
+              placeholder="Tìm kiếm dự án theo tên hoặc mã..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              size="small"
+              sx={{ ...textFieldStyles, width: '260px' }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ color: '#94a3b8', fontSize: 18 }} />
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <FormControl size="small" sx={{ ...textFieldStyles, width: '130px' }}>
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                sx={{ color: '#f8fafc' }}
+              >
+                <MenuItem value="All">Tất cả ({projectList.length})</MenuItem>
+                <MenuItem value="Open">Open</MenuItem>
+                <MenuItem value="Completed">Completed</MenuItem>
+                <MenuItem value="On Hold">On Hold</MenuItem>
+                <MenuItem value="Cancelled">Cancelled</MenuItem>
+              </Select>
+            </FormControl>
+          </div>
+
+          <Button
+            variant="contained"
+            startIcon={<AddCircleOutlineIcon />}
+            onClick={handleStartAdd}
+            sx={{
+              background: '#f59e0b',
+              color: '#0f172a',
+              textTransform: 'none',
+              fontWeight: 700,
+              fontSize: '13px',
+              '&:hover': { background: '#d97706' },
+            }}
+          >
+            Thêm Dự Án Mới
+          </Button>
+        </div>
+
+        <FormPopupDialog open={isEditing} onClose={() => setIsEditing(false)} maxWidth={false}>
+          <HeaderRow>
+            <HeaderLeft>
               <CardTitle style={{ marginBottom: 0 }}>
                 <RocketLaunchIcon fontSize="small" />
                 {editId ? 'Chỉnh sửa thông tin Dự án' : 'Tạo Dự án mới (Frappe Project)'}
               </CardTitle>
-              <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </div>
+            </HeaderLeft>
+            <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </HeaderRow>
+          <DialogContent sx={{ p: '20px 24px' }}>
 
             <FormGrid>
               <TextField
@@ -580,75 +631,27 @@ export default function ProjectConfigDialog({
               />
             </FormGrid>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-              <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
-                Hủy
-              </Button>
-              <Button
-                variant="contained"
-                onClick={handleSaveForm}
-                disabled={!formName.trim()}
-                sx={{
-                  background: '#f59e0b',
-                  color: '#0f172a',
-                  textTransform: 'none',
-                  fontWeight: 700,
-                  '&:hover': { background: '#d97706' },
-                }}
-              >
-                {editId ? 'Cập Nhật Dự Án' : 'Lưu Dự Án'}
-              </Button>
-            </div>
-          </SectionCard>
-        ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1 }}>
-              <TextField
-                placeholder="Tìm kiếm dự án theo tên hoặc mã..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                size="small"
-                sx={{ ...textFieldStyles, width: '260px' }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon sx={{ color: '#94a3b8', fontSize: 18 }} />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <FormControl size="small" sx={{ ...textFieldStyles, width: '130px' }}>
-                <Select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  sx={{ color: '#f8fafc' }}
-                >
-                  <MenuItem value="All">Tất cả ({projectList.length})</MenuItem>
-                  <MenuItem value="Open">Open</MenuItem>
-                  <MenuItem value="Completed">Completed</MenuItem>
-                  <MenuItem value="On Hold">On Hold</MenuItem>
-                  <MenuItem value="Cancelled">Cancelled</MenuItem>
-                </Select>
-              </FormControl>
-            </div>
-
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2, borderTop: '1px solid rgba(255, 255, 255, 0.08)', pt: 1.5 }}>
+            <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+              Hủy
+            </Button>
             <Button
               variant="contained"
-              startIcon={<AddCircleOutlineIcon />}
-              onClick={handleStartAdd}
+              onClick={handleSaveForm}
+              disabled={!formName.trim()}
               sx={{
                 background: '#f59e0b',
                 color: '#0f172a',
                 textTransform: 'none',
                 fontWeight: 700,
-                fontSize: '13px',
                 '&:hover': { background: '#d97706' },
               }}
             >
-              Thêm Dự Án Mới
+              {editId ? 'Cập Nhật Dự Án' : 'Lưu Dự Án'}
             </Button>
-          </div>
-        )}
+          </DialogActions>
+        </FormPopupDialog>
 
         {/* Danh sách dự án */}
         <SectionCard>

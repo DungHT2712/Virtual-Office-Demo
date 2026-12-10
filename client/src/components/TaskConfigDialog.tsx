@@ -37,6 +37,7 @@ import {
   DialogSectionCard as SectionCard,
   DialogCardTitle,
   DialogFormGrid as FormGrid,
+  FormPopupDialog,
 } from './shared/DialogPrimitives'
 
 const StyledDialog = styled(StyledConfigDialog).attrs({
@@ -392,17 +393,82 @@ export default function TaskConfigDialog({
           </Alert>
         )}
 
-        {isEditing ? (
-          <SectionCard>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
+            <TextField
+              placeholder="Tìm kiếm task..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              size="small"
+              sx={{ ...textFieldStyles, width: '220px' }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ color: '#94a3b8', fontSize: 18 }} />
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <FormControl size="small" sx={{ ...textFieldStyles, width: '160px' }}>
+              <Select
+                value={projectFilter}
+                onChange={(e) => setProjectFilter(e.target.value)}
+                sx={{ color: '#f8fafc' }}
+              >
+                <MenuItem value="All">Tất cả dự án</MenuItem>
+                {projects.map((p) => (
+                  <MenuItem key={p.id} value={p.id}>
+                    {p.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl size="small" sx={{ ...textFieldStyles, width: '130px' }}>
+              <Select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                sx={{ color: '#f8fafc' }}
+              >
+                <MenuItem value="All">Tất cả trạng thái</MenuItem>
+                <MenuItem value="Open">Open</MenuItem>
+                <MenuItem value="Working">Working</MenuItem>
+                <MenuItem value="Pending Review">Pending Review</MenuItem>
+                <MenuItem value="Completed">Completed</MenuItem>
+                <MenuItem value="Cancelled">Cancelled</MenuItem>
+              </Select>
+            </FormControl>
+          </div>
+
+          <Button
+            variant="contained"
+            startIcon={<AddCircleOutlineIcon />}
+            onClick={handleStartAdd}
+            sx={{
+              background: '#10b981',
+              color: '#fff',
+              textTransform: 'none',
+              fontWeight: 700,
+              fontSize: '13px',
+              '&:hover': { background: '#059669' },
+            }}
+          >
+            Thêm Task Mới
+          </Button>
+        </div>
+
+        <FormPopupDialog open={isEditing} onClose={() => setIsEditing(false)} maxWidth={false}>
+          <HeaderRow>
+            <HeaderLeft>
               <CardTitle style={{ marginBottom: 0 }}>
                 <TaskAltIcon fontSize="small" />
                 {editId ? 'Chỉnh sửa Task' : 'Tạo Công việc mới (Frappe Task)'}
               </CardTitle>
-              <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </div>
+            </HeaderLeft>
+            <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </HeaderRow>
+          <DialogContent sx={{ p: '20px 24px' }}>
 
             <FormGrid>
               <TextField
@@ -507,90 +573,27 @@ export default function TaskConfigDialog({
               />
             </FormGrid>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-              <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
-                Hủy
-              </Button>
-              <Button
-                variant="contained"
-                onClick={handleSaveForm}
-                disabled={!formTitle.trim()}
-                sx={{
-                  background: '#10b981',
-                  color: '#fff',
-                  textTransform: 'none',
-                  fontWeight: 700,
-                  '&:hover': { background: '#059669' },
-                }}
-              >
-                {editId ? 'Cập Nhật Task' : 'Lưu Task'}
-              </Button>
-            </div>
-          </SectionCard>
-        ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
-              <TextField
-                placeholder="Tìm kiếm task..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                size="small"
-                sx={{ ...textFieldStyles, width: '220px' }}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon sx={{ color: '#94a3b8', fontSize: 18 }} />
-                    </InputAdornment>
-                  ),
-                }}
-              />
-              <FormControl size="small" sx={{ ...textFieldStyles, width: '160px' }}>
-                <Select
-                  value={projectFilter}
-                  onChange={(e) => setProjectFilter(e.target.value)}
-                  sx={{ color: '#f8fafc' }}
-                >
-                  <MenuItem value="All">Tất cả dự án</MenuItem>
-                  {projects.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                      {p.name}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <FormControl size="small" sx={{ ...textFieldStyles, width: '130px' }}>
-                <Select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  sx={{ color: '#f8fafc' }}
-                >
-                  <MenuItem value="All">Tất cả trạng thái</MenuItem>
-                  <MenuItem value="Open">Open</MenuItem>
-                  <MenuItem value="Working">Working</MenuItem>
-                  <MenuItem value="Pending Review">Pending Review</MenuItem>
-                  <MenuItem value="Completed">Completed</MenuItem>
-                  <MenuItem value="Cancelled">Cancelled</MenuItem>
-                </Select>
-              </FormControl>
-            </div>
-
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2, borderTop: '1px solid rgba(255, 255, 255, 0.08)', pt: 1.5 }}>
+            <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+              Hủy
+            </Button>
             <Button
               variant="contained"
-              startIcon={<AddCircleOutlineIcon />}
-              onClick={handleStartAdd}
+              onClick={handleSaveForm}
+              disabled={!formTitle.trim()}
               sx={{
                 background: '#10b981',
                 color: '#fff',
                 textTransform: 'none',
                 fontWeight: 700,
-                fontSize: '13px',
                 '&:hover': { background: '#059669' },
               }}
             >
-              Thêm Task Mới
+              {editId ? 'Cập Nhật Task' : 'Lưu Task'}
             </Button>
-          </div>
-        )}
+          </DialogActions>
+        </FormPopupDialog>
 
         {/* Danh sách Task */}
         <SectionCard>

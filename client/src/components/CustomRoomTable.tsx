@@ -1119,7 +1119,7 @@ export const CustomRoomTable = () => {
                         {ws.requireLogin ? (
                           <Chip
                             icon={<VpnKeyIcon sx={{ fontSize: 11 }} />}
-                            label="Cần đăng nhập"
+                            label="Chỉ dành cho User"
                             size="small"
                             sx={{ height: 18, fontSize: 10, bgcolor: 'rgba(245, 158, 11, 0.2)', color: '#fbbf24' }}
                           />

@@ -812,7 +812,7 @@ export default function WorkspaceConfigDialog({
                   }
                   label={
                     <span style={{ fontWeight: 700, fontSize: 13, color: requireLogin ? '#fbbf24' : '#f8fafc' }}>
-                      Cần đăng nhập khi vào Workspace
+                      Chỉ dành cho User
                     </span>
                   }
                 />
@@ -822,13 +822,13 @@ export default function WorkspaceConfigDialog({
                   <div className="text-group">
                     <span className="notice-title">
                       {requireLogin
-                        ? 'Chế độ Bảo mật & Xác thực tài khoản kích hoạt'
+                        ? 'Chế độ Chỉ dành cho User kích hoạt'
                         : 'Chế độ Ra vào tự do'}
                     </span>
                     <span className="notice-desc">
                       {requireLogin
-                        ? 'Trừ chủ workspace, khi các thành viên khác vào workspace này sẽ xuất hiện khung đăng nhập để kiểm tra tài khoản và mật khẩu (lấy từ danh sách User trong Core).'
-                        : 'Không yêu cầu tài khoản. Bất kỳ ai có quyền truy cập đều có thể vào và tham gia trực tiếp.'}
+                        ? 'Chỉ những tài khoản đã được thêm vào danh sách User của Workspace (và chủ Workspace) mới có thể vào.'
+                        : 'Không giới hạn User. Bất kỳ ai có quyền truy cập đều có thể vào và tham gia trực tiếp.'}
                     </span>
                   </div>
                 </SwitchNoticeCard>
@@ -1031,14 +1031,14 @@ export default function WorkspaceConfigDialog({
                   }
                   label={
                     <span style={{ fontWeight: 700, fontSize: 13, color: newWsRequireLogin ? '#fbbf24' : '#f8fafc' }}>
-                      Cần đăng nhập (Check tài khoản & mật khẩu từ User)
+                      Chỉ dành cho User
                     </span>
                   }
                 />
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
                   {newWsRequireLogin
-                    ? '✓ Khi bật: Trừ chủ workspace, khi vào workspace sẽ có khung đăng nhập để check tài khoản và mật khẩu (lấy từ User).'
-                    : '○ Khi tắt: Thành viên có thể ra vào tự do không cần đăng nhập.'}
+                    ? '✓ Khi bật: Chỉ những tài khoản thuộc danh sách User của Workspace mới có thể vào.'
+                    : '○ Khi tắt: Thành viên có thể ra vào tự do.'}
                 </div>
               </div>
             </SectionCard>

@@ -20,6 +20,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { DocumentType, WorkspaceDocument } from '../types/core'
 import {
   StyledConfigDialog,
+  FormPopupDialog,
   DialogHeaderRow as HeaderRow,
   DialogHeaderLeft as HeaderLeft,
   DialogHeaderIconBox,
@@ -285,8 +286,8 @@ export default function DocumentTypeConfigDialog({
           </Alert>
         )}
 
-        {isEditing ? (
-          <SectionCard>
+        <FormPopupDialog open={isEditing} onClose={() => setIsEditing(false)} maxWidth={false}>
+          <DialogContent sx={{ p: '20px 24px', color: '#f1f5f9' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <CardTitle style={{ marginBottom: 0 }}>
                 <CategoryIcon fontSize="small" />
@@ -353,43 +354,43 @@ export default function DocumentTypeConfigDialog({
               />
             </FormGrid>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-              <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
-                Hủy
-              </Button>
-              <Button
-                variant="contained"
-                onClick={handleSaveForm}
-                disabled={!formName.trim()}
-                sx={{
-                  background: '#0284c7',
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  '&:hover': { background: '#0369a1' },
-                }}
-              >
-                {editId ? 'Cập Nhật Loại' : 'Thêm Loại'}
-              </Button>
-            </div>
-          </SectionCard>
-        ) : (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid rgba(148, 163, 184, 0.12)', gap: 1 }}>
+            <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+              Hủy
+            </Button>
             <Button
               variant="contained"
-              startIcon={<AddCircleOutlineIcon />}
-              onClick={handleStartAdd}
+              onClick={handleSaveForm}
+              disabled={!formName.trim()}
               sx={{
                 background: '#0284c7',
                 textTransform: 'none',
                 fontWeight: 600,
-                fontSize: '13px',
                 '&:hover': { background: '#0369a1' },
               }}
             >
-              Thêm Loại Document Mới
+              {editId ? 'Cập Nhật Loại' : 'Thêm Loại'}
             </Button>
-          </div>
-        )}
+          </DialogActions>
+        </FormPopupDialog>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddCircleOutlineIcon />}
+            onClick={handleStartAdd}
+            sx={{
+              background: '#0284c7',
+              textTransform: 'none',
+              fontWeight: 600,
+              fontSize: '13px',
+              '&:hover': { background: '#0369a1' },
+            }}
+          >
+            Thêm Loại Document Mới
+          </Button>
+        </div>
 
         {/* Danh sách Loại Document */}
         <SectionCard>

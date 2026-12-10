@@ -30,6 +30,7 @@ import {
 } from '../types/core'
 import {
   StyledConfigDialog,
+  FormPopupDialog,
   DialogHeaderRow as HeaderRow,
   DialogHeaderLeft as HeaderLeft,
   DialogHeaderIconBox,
@@ -374,11 +375,17 @@ export default function IssueConfigDialog({
           </Alert>
         )}
 
-        {isEditing ? (
-          <SectionCard>
-            <CardTitle>
-              {editId ? 'Chỉnh sửa Issue' : 'Tạo Issue / Ticket mới'}
-            </CardTitle>
+        <FormPopupDialog open={isEditing} onClose={() => setIsEditing(false)} maxWidth={false}>
+          <DialogContent sx={{ p: '20px 24px', color: '#f1f5f9' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <CardTitle style={{ marginBottom: 0 }}>
+                <BugReportIcon fontSize="small" />
+                {editId ? 'Chỉnh sửa Issue' : 'Tạo Issue / Ticket mới'}
+              </CardTitle>
+              <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
+                <CloseIcon fontSize="small" />
+              </IconButton>
+            </div>
             <FormGrid>
               <TextField
                 label="Tiêu đề Issue (Subject) *"
@@ -544,28 +551,29 @@ export default function IssueConfigDialog({
               />
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-              <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
-                Hủy
-              </Button>
-              <Button
-                variant="contained"
-                onClick={handleSaveForm}
-                disabled={!formTitle.trim()}
-                sx={{
-                  background: '#e11d48',
-                  color: '#fff',
-                  textTransform: 'none',
-                  fontWeight: 700,
-                  '&:hover': { background: '#be123c' },
-                }}
-              >
-                {editId ? 'Cập Nhật Issue' : 'Thêm Issue'}
-              </Button>
-            </div>
-          </SectionCard>
-        ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid rgba(148, 163, 184, 0.12)', gap: 1 }}>
+            <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+              Hủy
+            </Button>
+            <Button
+              variant="contained"
+              onClick={handleSaveForm}
+              disabled={!formTitle.trim()}
+              sx={{
+                background: '#e11d48',
+                color: '#fff',
+                textTransform: 'none',
+                fontWeight: 700,
+                '&:hover': { background: '#be123c' },
+              }}
+            >
+              {editId ? 'Cập Nhật Issue' : 'Thêm Issue'}
+            </Button>
+          </DialogActions>
+        </FormPopupDialog>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <TextField
                 placeholder="Tìm Issue theo tiêu đề hoặc mã..."
@@ -626,7 +634,6 @@ export default function IssueConfigDialog({
               Tạo Issue Mới
             </Button>
           </div>
-        )}
 
         <SectionCard>
           <CardTitle>

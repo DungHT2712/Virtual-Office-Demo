@@ -95,3 +95,16 @@ export const DialogFormGrid = styled.div`
     grid-template-columns: 1fr;
   }
 `
+
+export const FormPopupDialog = styled(Dialog)<{ $maxWidth?: string }>`
+  .MuiDialog-paper {
+    background: #0f172a;
+    color: #f8fafc;
+    border-radius: 16px;
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.72);
+    max-width: ${(props) => props.$maxWidth || '600px'};
+    width: 94vw;
+    margin: 16px auto;
+  }
+`

@@ -34,6 +34,7 @@ import AttachFileIcon from '@mui/icons-material/AttachFile'
 import { WorkspaceDocument, DocumentType, WorkspaceProject, WorkspaceUser } from '../types/core'
 import {
   StyledConfigDialog,
+  FormPopupDialog,
   DialogHeaderRow as HeaderRow,
   DialogHeaderLeft as HeaderLeft,
   DialogHeaderIconBox,
@@ -534,8 +535,8 @@ export default function DocumentUploadDialog({
           </Alert>
         )}
 
-        {isEditing ? (
-          <SectionCard>
+        <FormPopupDialog open={isEditing} onClose={() => setIsEditing(false)} maxWidth={false}>
+          <DialogContent sx={{ p: '20px 24px', color: '#f1f5f9' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <CardTitle style={{ marginBottom: 0 }}>
                 <CloudUploadIcon fontSize="small" />
@@ -671,28 +672,29 @@ export default function DocumentUploadDialog({
               />
             </FormGrid>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-              <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
-                Hủy
-              </Button>
-              <Button
-                variant="contained"
-                onClick={handleSaveForm}
-                disabled={!formTitle.trim()}
-                sx={{
-                  background: '#0284c7',
-                  color: '#fff',
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  '&:hover': { background: '#0369a1' },
-                }}
-              >
-                {editId ? 'Cập Nhật Tài Liệu' : 'Lưu & Upload'}
-              </Button>
-            </div>
-          </SectionCard>
-        ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid rgba(148, 163, 184, 0.12)', gap: 1 }}>
+            <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+              Hủy
+            </Button>
+            <Button
+              variant="contained"
+              onClick={handleSaveForm}
+              disabled={!formTitle.trim()}
+              sx={{
+                background: '#0284c7',
+                color: '#fff',
+                textTransform: 'none',
+                fontWeight: 600,
+                '&:hover': { background: '#0369a1' },
+              }}
+            >
+              {editId ? 'Cập Nhật Tài Liệu' : 'Lưu & Upload'}
+            </Button>
+          </DialogActions>
+        </FormPopupDialog>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
               <TextField
                 placeholder="Tìm kiếm tài liệu hoặc tên file..."
@@ -754,7 +756,6 @@ export default function DocumentUploadDialog({
               Upload Document Mới
             </Button>
           </div>
-        )}
 
         {/* Danh sách Document */}
         <SectionCard>

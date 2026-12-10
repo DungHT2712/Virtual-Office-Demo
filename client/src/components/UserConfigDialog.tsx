@@ -44,6 +44,7 @@ import {
   DialogSectionCard as SectionCard,
   DialogCardTitle,
   DialogFormGrid as FormGrid,
+  FormPopupDialog,
 } from './shared/DialogPrimitives'
 
 const HeaderIconBox = styled(DialogHeaderIconBox).attrs({
@@ -170,9 +171,13 @@ export default function UserConfigDialog({
   // Form thêm / sửa user
   const [isEditing, setIsEditing] = useState(false)
   const [editUserId, setEditUserId] = useState<string | null>(null)
+  const [formUid, setFormUid] = useState('')
   const [formName, setFormName] = useState('')
   const [formUsername, setFormUsername] = useState('')
-  const [formPassword, setFormPassword] = useState('')
+  const [formPhone, setFormPhone] = useState('')
+  const [uidLookupLoading, setUidLookupLoading] = useState(false)
+  const [uidLookupError, setUidLookupError] = useState('')
+  const [uidVerified, setUidVerified] = useState(false)
   const [formEmail, setFormEmail] = useState('')
   const [formDeptId, setFormDeptId] = useState('')
   const [formRole, setFormRole] = useState('Member')
@@ -180,7 +185,6 @@ export default function UserConfigDialog({
   const [formDesignation, setFormDesignation] = useState('')
   const [formReportsTo, setFormReportsTo] = useState('')
   const [formStatus, setFormStatus] = useState<'active' | 'disabled'>('active')
-  const [showPassword, setShowPassword] = useState(false)
 
   // Current user's own profile state
   const [myName, setMyName] = useState(currentUserName)
@@ -206,18 +210,50 @@ export default function UserConfigDialog({
     setMyName(currentUserName)
   }, [currentUserName])
 
-  const handleGeneratePassword = (target: 'form' | 'my') => {
+  const handleGeneratePassword = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%'
     let gen = ''
     for (let i = 0; i < 10; i++) {
       gen += chars.charAt(Math.floor(Math.random() * chars.length))
     }
-    if (target === 'form') {
-      setFormPassword(gen)
-      setShowPassword(true)
-    } else {
-      setMyPassword(gen)
-      setShowMyPassword(true)
+    setMyPassword(gen)
+    setShowMyPassword(true)
+  }
+
+  const handleLookupUid = async (rawUid?: string) => {
+    const cleanUid = (rawUid !== undefined ? rawUid : formUid).trim()
+    if (!cleanUid) {
+      setUidLookupError('Vui lòng nhập UID của user.')
+      setUidVerified(false)
+      setFormName('')
+      setFormUsername('')
+      setFormPhone('')
+      return
+    }
+    setUidLookupLoading(true)
+    setUidLookupError('')
+    try {
+      const res = await fetch(`/api/auth/account/${encodeURIComponent(cleanUid)}`)
+      const data = await res.json()
+      if (!res.ok || !data.success || !data.account || data.account.isAdmin || data.account.phone === 'admin') {
+        setUidVerified(false)
+        setFormName('')
+        setFormUsername('')
+        setFormPhone('')
+        setUidLookupError('Không tìm thấy tài khoản người dùng với UID này.')
+        return
+      }
+      setFormUid(data.account.uid)
+      setFormName(data.account.fullName || '')
+      setFormUsername(data.account.username || '')
+      setFormPhone(data.account.phone || '')
+      setUidVerified(true)
+      setUidLookupError('')
+    } catch {
+      setUidVerified(false)
+      setUidLookupError('Lỗi kết nối khi kiểm tra UID.')
+    } finally {
+      setUidLookupLoading(false)
     }
   }
 
@@ -226,9 +262,12 @@ export default function UserConfigDialog({
   const handleStartAdd = () => {
     setIsEditing(true)
     setEditUserId(null)
+    setFormUid('')
     setFormName('')
     setFormUsername('')
-    setFormPassword('')
+    setFormPhone('')
+    setUidVerified(false)
+    setUidLookupError('')
     setFormEmail('')
     setFormDeptId(safeDepartments[0]?.id || '')
     setFormRole('Employee')
@@ -236,15 +275,17 @@ export default function UserConfigDialog({
     setFormDesignation('')
     setFormReportsTo('')
     setFormStatus('active')
-    setShowPassword(false)
   }
 
   const handleStartEdit = (user: WorkspaceUser) => {
     setIsEditing(true)
     setEditUserId(user.id)
+    setFormUid(user.id || '')
     setFormName(user.name || '')
     setFormUsername(user.username || '')
-    setFormPassword(user.password || '')
+    setFormPhone(user.phone || '')
+    setUidVerified(true)
+    setUidLookupError('')
     setFormEmail(user.email || '')
     setFormDeptId(user.departmentId || '')
     setFormRole(user.role || 'Member')
@@ -252,7 +293,6 @@ export default function UserConfigDialog({
     setFormDesignation(user.designation || '')
     setFormReportsTo(user.reportsTo || '')
     setFormStatus(user.status || 'active')
-    setShowPassword(false)
   }
 
   const handleSaveFormUser = () => {
@@ -267,7 +307,7 @@ export default function UserConfigDialog({
                 ...u,
                 name: formName.trim(),
                 username: formUsername.trim(),
-                password: formPassword,
+                phone: formPhone.trim(),
                 email: formEmail.trim(),
                 companyId: company?.id || u.companyId,
                 departmentId: formDeptId,
@@ -281,12 +321,21 @@ export default function UserConfigDialog({
         )
       )
     } else {
-      // Thêm mới user
+      const cleanUid = formUid.trim()
+      if (!cleanUid || !uidVerified) {
+        setUidLookupError('Vui lòng nhập UID hợp lệ và kiểm tra tài khoản trước khi thêm.')
+        return
+      }
+      if (userList.some((u) => u.id === cleanUid)) {
+        setUidLookupError(`User với UID "${cleanUid}" đã có trong Workspace này.`)
+        return
+      }
+      // Thêm mới user từ Account UID
       const newUser: WorkspaceUser = {
-        id: 'usr_' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+        id: cleanUid,
         name: formName.trim(),
         username: formUsername.trim(),
-        password: formPassword,
+        phone: formPhone.trim(),
         email: formEmail.trim() || `${formUsername.trim()}@${company?.domain || 'office.local'}`,
         companyId: company?.id,
         departmentId: formDeptId || safeDepartments[0]?.id,
@@ -517,7 +566,7 @@ export default function UserConfigDialog({
                         <Tooltip title="Tạo mật khẩu ngẫu nhiên">
                           <IconButton
                             size="small"
-                            onClick={() => handleGeneratePassword('my')}
+                            onClick={() => handleGeneratePassword()}
                             sx={{ color: '#c084fc' }}
                           >
                             <AutoFixHighIcon fontSize="small" />
@@ -552,68 +601,138 @@ export default function UserConfigDialog({
 
         {activeTab === 1 && (
           <div>
-            {isEditing ? (
-              <SectionCard>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <TextField
+                placeholder="Tìm kiếm theo Tên hoặc Username..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                size="small"
+                sx={{ ...textFieldStyles, width: '280px' }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon sx={{ color: '#94a3b8', fontSize: 18 }} />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+              <Button
+                variant="contained"
+                startIcon={<PersonAddIcon />}
+                onClick={handleStartAdd}
+                sx={{
+                  background: '#9333ea',
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  '&:hover': { background: '#7e22ce' },
+                }}
+              >
+                Thêm User Mới
+              </Button>
+            </div>
+
+            <FormPopupDialog open={isEditing} onClose={() => setIsEditing(false)} maxWidth={false}>
+              <HeaderRow>
+                <HeaderLeft>
                   <CardTitle style={{ marginBottom: 0 }}>
                     <VpnKeyIcon fontSize="small" />
                     {editUserId ? 'Chỉnh sửa thông tin User' : 'Thêm User mới vào Workspace'}
                   </CardTitle>
-                  <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
-                </div>
+                </HeaderLeft>
+                <IconButton size="small" onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8' }}>
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              </HeaderRow>
+              <DialogContent sx={{ p: '20px 24px' }}>
+
+                {uidLookupError && (
+                  <Alert
+                    severity="error"
+                    sx={{ mb: 2, backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#fca5a5', border: '1px solid rgba(239, 68, 68, 0.35)' }}
+                  >
+                    {uidLookupError}
+                  </Alert>
+                )}
 
                 <FormGrid>
                   <TextField
-                    label="Tên đầy đủ (Full Name)"
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
+                    label="UID của User *"
+                    value={formUid}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFormUid(val)
+                      setUidVerified(false)
+                      setUidLookupError('')
+                      if (!editUserId) {
+                        setFormName('')
+                        setFormUsername('')
+                        setFormPhone('')
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !editUserId) {
+                        e.preventDefault()
+                        handleLookupUid()
+                      }
+                    }}
+                    onBlur={() => {
+                      if (!editUserId && formUid.trim() && !uidVerified) {
+                        handleLookupUid()
+                      }
+                    }}
                     size="small"
                     fullWidth
-                    placeholder="VD: Trần Thị B"
-                    sx={textFieldStyles}
-                  />
-                  <TextField
-                    label="Tên đăng nhập (Username)"
-                    value={formUsername}
-                    onChange={(e) => setFormUsername(e.target.value)}
-                    size="small"
-                    fullWidth
-                    placeholder="VD: tranthib"
-                    sx={textFieldStyles}
-                  />
-                  <TextField
-                    label="Mật khẩu (Password)"
-                    type={showPassword ? 'text' : 'password'}
-                    value={formPassword}
-                    onChange={(e) => setFormPassword(e.target.value)}
-                    size="small"
-                    fullWidth
-                    placeholder="Nhập hoặc tạo mật khẩu"
+                    placeholder="VD: usr_9WH76K"
                     sx={textFieldStyles}
                     InputProps={{
-                      endAdornment: (
+                      readOnly: Boolean(editUserId),
+                      endAdornment: !editUserId ? (
                         <InputAdornment position="end">
-                          <IconButton
+                          <Button
                             size="small"
-                            onClick={() => setShowPassword(!showPassword)}
-                            sx={{ color: '#94a3b8' }}
+                            onClick={() => handleLookupUid()}
+                            disabled={uidLookupLoading || !formUid.trim()}
+                            sx={{
+                              color: '#38bdf8',
+                              textTransform: 'none',
+                              fontWeight: 700,
+                              fontSize: '12px',
+                              minWidth: 'auto',
+                            }}
                           >
-                            {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                          </IconButton>
-                          <Tooltip title="Tạo mật khẩu ngẫu nhiên">
-                            <IconButton
-                              size="small"
-                              onClick={() => handleGeneratePassword('form')}
-                              sx={{ color: '#c084fc' }}
-                            >
-                              <AutoFixHighIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
+                            {uidLookupLoading ? 'Đang tìm...' : 'Kiểm tra'}
+                          </Button>
                         </InputAdornment>
-                      ),
+                      ) : undefined,
                     }}
+                  />
+                  <TextField
+                    label="Phone (Tự động từ UID)"
+                    value={formPhone}
+                    size="small"
+                    fullWidth
+                    placeholder="Tự động điền theo UID"
+                    sx={textFieldStyles}
+                    InputProps={{ readOnly: true }}
+                  />
+                  <TextField
+                    label="Full name (Tự động từ UID)"
+                    value={formName}
+                    size="small"
+                    fullWidth
+                    placeholder="Tự động điền theo UID"
+                    sx={textFieldStyles}
+                    InputProps={{ readOnly: true }}
+                  />
+                  <TextField
+                    label="Username (Tự động từ UID)"
+                    value={formUsername}
+                    size="small"
+                    fullWidth
+                    placeholder="Tự động điền theo UID"
+                    sx={textFieldStyles}
+                    InputProps={{ readOnly: true }}
                   />
                   <TextField
                     label="Email liên hệ"
@@ -720,57 +839,26 @@ export default function UserConfigDialog({
                   </FormControl>
                 </FormGrid>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-                  <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
-                    Hủy
-                  </Button>
-                  <Button
-                    variant="contained"
-                    onClick={handleSaveFormUser}
-                    disabled={!formName.trim() || !formUsername.trim()}
-                    sx={{
-                      background: '#9333ea',
-                      textTransform: 'none',
-                      fontWeight: 600,
-                      '&:hover': { background: '#7e22ce' },
-                    }}
-                  >
-                    {editUserId ? 'Cập Nhật User' : 'Thêm User'}
-                  </Button>
-                </div>
-              </SectionCard>
-            ) : (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <TextField
-                  placeholder="Tìm kiếm theo Tên hoặc Username..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  size="small"
-                  sx={{ ...textFieldStyles, width: '280px' }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon sx={{ color: '#94a3b8', fontSize: 18 }} />
-                      </InputAdornment>
-                    ),
-                  }}
-                />
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2, borderTop: '1px solid rgba(255, 255, 255, 0.08)', pt: 1.5 }}>
+                <Button onClick={() => setIsEditing(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+                  Hủy
+                </Button>
                 <Button
                   variant="contained"
-                  startIcon={<PersonAddIcon />}
-                  onClick={handleStartAdd}
+                  onClick={handleSaveFormUser}
+                  disabled={!formName.trim() || !formUsername.trim() || (!editUserId && !uidVerified)}
                   sx={{
                     background: '#9333ea',
                     textTransform: 'none',
                     fontWeight: 600,
-                    fontSize: '13px',
                     '&:hover': { background: '#7e22ce' },
                   }}
                 >
-                  Thêm User Mới
+                  {editUserId ? 'Cập Nhật User' : 'Thêm User'}
                 </Button>
-              </div>
-            )}
+              </DialogActions>
+            </FormPopupDialog>
 
             {/* Danh sách người dùng */}
             <SectionCard>
@@ -818,7 +906,8 @@ export default function UserConfigDialog({
                             />
                           </div>
                           <div className="username">
-                            @{user.username}
+                            UID: <strong>{user.id}</strong> • @{user.username}
+                            {user.phone ? ` • SĐT: ${user.phone}` : ''}
                             {user.designation ? ` • ${user.designation}` : ''}
                             {user.status === 'disabled' ? ' • [Đã khóa]' : ''}
                           </div>
@@ -826,7 +915,6 @@ export default function UserConfigDialog({
                             <span>Công ty: {company?.name || 'N/A'}</span>
                             <span>• Phòng ban: {getDepartmentName(user.departmentId)}</span>
                             {user.reportsTo && <span>• Báo cáo: {getUserNameById(user.reportsTo)}</span>}
-                            {user.password ? <span>• Mật khẩu: ••••••••</span> : <span>• Chưa đặt mật khẩu</span>}
                           </div>
                         </UserDetails>
                       </UserInfoLeft>
