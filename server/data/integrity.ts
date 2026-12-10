@@ -10,6 +10,7 @@ import {
   StoredWorkspace,
   WorkShift,
   WorkspaceDocument,
+  WorkspaceIssue,
   WorkspaceProject,
   WorkspaceTask,
   WorkspaceUser,
@@ -68,6 +69,14 @@ function getEffectiveTasks(ws: StoredWorkspace | undefined, allWorkspaces: Store
   const map = new Map<string, WorkspaceTask>()
   getEffectiveFamilyWorkspaces(ws, allWorkspaces).forEach((w) => {
     ;(w.tasks || []).forEach((t) => map.set(t.id, t))
+  })
+  return Array.from(map.values())
+}
+
+function getEffectiveIssues(ws: StoredWorkspace | undefined, allWorkspaces: StoredWorkspace[]): WorkspaceIssue[] {
+  const map = new Map<string, WorkspaceIssue>()
+  getEffectiveFamilyWorkspaces(ws, allWorkspaces).forEach((w) => {
+    ;(w.issues || []).forEach((i) => map.set(i.id, i))
   })
   return Array.from(map.values())
 }
@@ -370,6 +379,25 @@ export function checkProjectReferences(
     return `tài liệu "${docRef.title}" đang liên kết với dự án này`
   }
 
+  const issues = getEffectiveIssues(ws, allWorkspaces)
+  const issueRef = issues.find((i) => i.projectId === projectId)
+  if (issueRef) {
+    return `vấn đề (Issue) "${issueRef.title}" đang thuộc dự án này`
+  }
+
+  return null
+}
+
+export function checkTaskReferences(
+  ws: StoredWorkspace | undefined,
+  taskId: string,
+  allWorkspaces: StoredWorkspace[]
+): string | null {
+  const issues = getEffectiveIssues(ws, allWorkspaces)
+  const issueRef = issues.find((i) => i.taskId === taskId)
+  if (issueRef) {
+    return `vấn đề (Issue) "${issueRef.title}" đang liên kết với công việc này`
+  }
   return null
 }
 
@@ -511,6 +539,99 @@ export function validateAndSyncTasks(
       assigneeId,
       assigneeName,
       progress: t.status === 'Completed' ? 100 : t.progress ?? 0,
+    })
+  }
+
+  // Kiểm tra các task bị xóa có đang bị Issue tham chiếu không
+  if (ws) {
+    const nextIdSet = new Set(normalized.map((t) => t.id))
+    for (const oldTask of ws.tasks || []) {
+      if (!nextIdSet.has(oldTask.id)) {
+        const reason = checkTaskReferences(ws, oldTask.id, allWorkspaces)
+        if (reason) {
+          return fail(`Không thể xóa công việc "${oldTask.title}" vì ${reason}.`)
+        }
+      }
+    }
+  }
+
+  return ok(normalized)
+}
+
+export function validateAndSyncIssues(
+  ws: StoredWorkspace | undefined,
+  nextIssues: WorkspaceIssue[],
+  allWorkspaces: StoredWorkspace[]
+): IntegrityResult<WorkspaceIssue[]> {
+  const seenIds = new Set<string>()
+  const effectiveProjects = getEffectiveProjects(ws, allWorkspaces)
+  const effectiveTasks = getEffectiveTasks(ws, allWorkspaces)
+  const wsUsers = ws?.users || []
+  const targetCompId = ws?.companyId || ws?.company?.id || 'comp_voc'
+
+  const normalized: WorkspaceIssue[] = []
+  for (const iss of nextIssues) {
+    if (!iss.id || !iss.title || !iss.title.trim()) {
+      return fail('Mỗi Issue phải có ID và tiêu đề hợp lệ.', 400)
+    }
+    if (seenIds.has(iss.id)) {
+      return fail(`Trùng mã Issue (PK): ${iss.id}`, 400)
+    }
+
+    let projectName = iss.projectName
+    let companyId = iss.companyId || targetCompId
+    if (iss.projectId) {
+      const proj = effectiveProjects.find((p) => p.id === iss.projectId)
+      if (!proj) {
+        return fail(`Issue "${iss.title}": dự án (${iss.projectId}) không tồn tại.`, 400)
+      }
+      projectName = proj.name
+      companyId = proj.companyId || companyId
+    }
+
+    let taskTitle = iss.taskTitle
+    if (iss.taskId) {
+      const task = effectiveTasks.find((t) => t.id === iss.taskId)
+      if (!task) {
+        return fail(`Issue "${iss.title}": công việc (${iss.taskId}) không tồn tại.`, 400)
+      }
+      if (iss.projectId && task.projectId && task.projectId !== iss.projectId) {
+        return fail(`Issue "${iss.title}": công việc "${task.title}" không thuộc dự án đã chọn.`, 400)
+      }
+      taskTitle = task.title
+    }
+
+    let assigneeId = iss.assigneeId
+    let assigneeName = iss.assigneeName
+    if (assigneeId && wsUsers.length > 0) {
+      const u = wsUsers.find((usr) => usr.id === assigneeId)
+      if (!u) {
+        return fail(`Issue "${iss.title}": người xử lý (${assigneeId}) không tồn tại.`, 400)
+      }
+      assigneeName = u.name
+    }
+
+    let reporterId = iss.reporterId
+    let reporterName = iss.reporterName
+    if (reporterId && wsUsers.length > 0) {
+      const u = wsUsers.find((usr) => usr.id === reporterId)
+      if (!u) {
+        return fail(`Issue "${iss.title}": người báo cáo (${reporterId}) không tồn tại.`, 400)
+      }
+      reporterName = u.name
+    }
+
+    seenIds.add(iss.id)
+    normalized.push({
+      ...iss,
+      title: iss.title.trim(),
+      projectName,
+      taskTitle,
+      companyId,
+      assigneeId,
+      assigneeName,
+      reporterId,
+      reporterName,
     })
   }
 
@@ -816,6 +937,12 @@ export function validateSaveShiftType(
   if (dup) {
     return fail(`Tên loại ca làm "${candidate.name.trim()}" đã tồn tại.`, 400)
   }
+  if (
+    candidate.defaultHolidayTypeId &&
+    !(ws?.holidayTypes || []).some((h) => h.id === candidate.defaultHolidayTypeId)
+  ) {
+    return fail('Bộ ngày nghỉ mặc định được chọn không tồn tại.', 400)
+  }
 
   // Nếu đang sửa ShiftType đã gán cho các phân ca, kiểm tra không gây trùng giờ giữa các phân ca của cùng nhân viên
   const updatedShiftTypes = shiftTypes.some((s) => s.id === candidate.id)
@@ -1094,11 +1221,16 @@ export function validateAttendanceCheckIn(
   shiftTypeId?: string
   shiftName: string
   isFlexible: boolean
+  lateEntry: boolean
+  status: 'Present' | 'Late'
 }> {
   const now = params.now || new Date()
   const assignment = (ws?.shiftAssignments || []).find((a) => a.id === params.assignmentId)
   if (!assignment) {
     return fail('Phân ca làm không tồn tại.', 400)
+  }
+  if (assignment.status === 'Inactive') {
+    return fail('Phân ca làm này đang ở trạng thái Ngưng hoạt động (Inactive).', 400)
   }
 
   let resolvedUserId = params.userId
@@ -1149,6 +1281,7 @@ export function validateAttendanceCheckIn(
     ? (ws?.shiftTypes || []).find((s) => s.id === shiftTypeId)
     : undefined
 
+  let lateEntry = false
   if (!isFlexible) {
     if (!shiftType) {
       return fail('Không tìm thấy cấu hình loại ca làm.', 400)
@@ -1159,6 +1292,10 @@ export function validateAttendanceCheckIn(
       const windowStart = Math.max(0, startMin - 30)
       if (nowMin < windowStart) {
         return fail('Chưa đến giờ chấm công (chỉ mở trước giờ vào ca 30 phút).', 400)
+      }
+      const grace = Math.max(0, Number(shiftType.lateEntryGraceMinutes || 0))
+      if (nowMin > startMin + grace) {
+        lateEntry = true
       }
     }
   }
@@ -1171,5 +1308,7 @@ export function validateAttendanceCheckIn(
       ? workShift?.name || 'Chấm công tự do'
       : shiftType?.name || workShift?.name || 'Ca làm',
     isFlexible,
+    lateEntry,
+    status: lateEntry ? 'Late' : 'Present',
   })
 }

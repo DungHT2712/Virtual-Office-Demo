@@ -1,3 +1,4 @@
+import fs from 'fs'
 import http from 'http'
 import express from 'express'
 import cors from 'cors'
@@ -10,6 +11,9 @@ import {
   saveWorkspace,
   updateWorkspace,
   removeWorkspace,
+  replaceAllWorkspaces,
+  clearAllWorkspaces,
+  getWorkspaceStorageFilePath,
   StoredWorkspace,
   MeetingRoomConfig,
   MeetingBooking,
@@ -24,6 +28,8 @@ import {
   getCompanyById,
   saveCompany,
   removeCompany,
+  clearAllCompanies,
+  getCompanyStorageFilePath,
   WorkspaceCompany,
 } from './data/companyStorage'
 import {
@@ -35,7 +41,9 @@ import {
   validateAndSyncUsers,
   checkProjectReferences,
   validateAndSyncProjects,
+  checkTaskReferences,
   validateAndSyncTasks,
+  validateAndSyncIssues,
   checkDocTypeReferences,
   validateAndSyncDocumentTypes,
   validateAndSyncDocuments,
@@ -50,14 +58,18 @@ import {
   validateSaveShiftAssignment,
   validateDeleteShiftAssignment,
   validateAttendanceCheckIn,
+  parseHHmmToMinutes,
 } from './data/integrity'
 import {
+  getAllNotifications,
   getNotificationsForUser,
   addNotification,
   updateNotification,
   removeNotification,
   markAllNotificationsAsReadForUser,
   clearNotificationsForUser,
+  clearAllNotifications,
+  getNotificationStorageFilePath,
   removeNotificationsForWorkspace,
   removeNotificationsForWorkspaceAndUser,
 } from './data/notificationStorage'
@@ -1277,7 +1289,7 @@ app.get('/api/workspaces/:id/projects-data', (req, res) => {
     const mapProj = new Map<string, any>()
     ;(parentWs?.projects || []).forEach((p: any) => mapProj.set(p.id, p))
     ;(ws.projects || []).forEach((p: any) => mapProj.set(p.id, p))
-    const allProjects = mapProj.size > 0 ? Array.from(mapProj.values()) : defaultProjects
+    const allProjects = Array.from(mapProj.values())
 
     const filteredProjects = allProjects.filter((p: any) => {
       if (p.companyId && targetCompId) return p.companyId === targetCompId
@@ -1290,7 +1302,7 @@ app.get('/api/workspaces/:id/projects-data', (req, res) => {
     const mapTasks = new Map<string, any>()
     ;(parentWs?.tasks || []).forEach((t: any) => mapTasks.set(t.id, t))
     ;(ws.tasks || []).forEach((t: any) => mapTasks.set(t.id, t))
-    const allTasks = mapTasks.size > 0 ? Array.from(mapTasks.values()) : defaultTasks
+    const allTasks = Array.from(mapTasks.values())
 
     const filteredTasks = allTasks.filter((t: any) => {
       if (t.companyId && targetCompId && t.companyId === targetCompId) return true
@@ -1298,31 +1310,48 @@ app.get('/api/workspaces/:id/projects-data', (req, res) => {
       return false
     })
 
+    const mapIssues = new Map<string, any>()
+    ;(parentWs?.issues || []).forEach((iss: any) => mapIssues.set(iss.id, iss))
+    ;(ws.issues || []).forEach((iss: any) => mapIssues.set(iss.id, iss))
+    const filteredIssues = Array.from(mapIssues.values()).filter((iss: any) => {
+      if (iss.companyId && targetCompId && iss.companyId === targetCompId) return true
+      if (iss.projectId && allowedProjIds.has(iss.projectId)) return true
+      return false
+    })
+
     return res.json({
       success: true,
       projects: filteredProjects,
       tasks: filteredTasks,
+      issues: filteredIssues,
     })
   }
 
-  // 2. Nếu là Workspace Cha: HỢP NHẤT TOÀN BỘ DỰ ÁN & TASK TỪ CÁC WORKSPACE CON
+  // 2. Nếu là Workspace Cha: HỢP NHẤT TOÀN BỘ DỰ ÁN, TASK & ISSUE TỪ CÁC WORKSPACE CON
   const childWorkspaces = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
   const mapProj = new Map<string, any>()
-  ;(ws.projects && ws.projects.length > 0 ? ws.projects : defaultProjects).forEach((p: any) => mapProj.set(p.id, p))
+  ;(ws.projects || []).forEach((p: any) => mapProj.set(p.id, p))
   childWorkspaces.forEach((cw) => {
     ;(cw.projects || []).forEach((p: any) => mapProj.set(p.id, p))
   })
 
   const mapTasks = new Map<string, any>()
-  ;(ws.tasks && ws.tasks.length > 0 ? ws.tasks : defaultTasks).forEach((t: any) => mapTasks.set(t.id, t))
+  ;(ws.tasks || []).forEach((t: any) => mapTasks.set(t.id, t))
   childWorkspaces.forEach((cw) => {
     ;(cw.tasks || []).forEach((t: any) => mapTasks.set(t.id, t))
+  })
+
+  const mapIssues = new Map<string, any>()
+  ;(ws.issues || []).forEach((iss: any) => mapIssues.set(iss.id, iss))
+  childWorkspaces.forEach((cw) => {
+    ;(cw.issues || []).forEach((iss: any) => mapIssues.set(iss.id, iss))
   })
 
   res.json({
     success: true,
     projects: Array.from(mapProj.values()),
     tasks: Array.from(mapTasks.values()),
+    issues: Array.from(mapIssues.values()),
   })
 })
 
@@ -1483,9 +1512,65 @@ app.delete('/api/workspaces/:id/tasks/:taskId', (req, res) => {
   const ws = getWorkspaceById(id)
   const active = findActiveRoom(id)
   const targetId = ws?.id || active?.roomId || id
+  const allWorkspaces = getAllWorkspaces()
+
+  const reason = checkTaskReferences(ws, taskId, allWorkspaces)
+  if (reason) {
+    return res.status(409).json({
+      success: false,
+      message: `Không thể xóa công việc vì ${reason}.`,
+    })
+  }
 
   removeCollectionItemFromFamily(ws, targetId, 'tasks', taskId)
   res.json({ success: true, message: 'Đã xóa công việc' })
+})
+
+// POST /api/workspaces/:id/issues
+app.post('/api/workspaces/:id/issues', (req, res) => {
+  const { id } = req.params
+  const { issues } = req.body
+  if (!Array.isArray(issues)) {
+    return res.status(400).json({ success: false, message: 'Danh sách issues phải là mảng' })
+  }
+
+  const ws = getWorkspaceById(id)
+  const active = findActiveRoom(id)
+  const targetId = ws?.id || active?.roomId || id
+  const allWorkspaces = getAllWorkspaces()
+
+  const check = validateAndSyncIssues(ws, issues, allWorkspaces)
+  if (!check.ok || !check.data) {
+    return res.status(check.statusCode || 400).json({ success: false, message: check.message })
+  }
+  const normalizedIssues = check.data
+
+  if (ws) {
+    updateWorkspace(targetId, { issues: normalizedIssues })
+  } else if (active) {
+    saveWorkspace({
+      id: targetId,
+      name: active.metadata?.name || targetId,
+      description: active.metadata?.description || '',
+      createdAt: Date.now(),
+      issues: normalizedIssues,
+    })
+  } else {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+
+  res.json({ success: true, issues: normalizedIssues })
+})
+
+// DELETE /api/workspaces/:id/issues/:issueId
+app.delete('/api/workspaces/:id/issues/:issueId', (req, res) => {
+  const { id, issueId } = req.params
+  const ws = getWorkspaceById(id)
+  const active = findActiveRoom(id)
+  const targetId = ws?.id || active?.roomId || id
+
+  removeCollectionItemFromFamily(ws, targetId, 'issues', issueId)
+  res.json({ success: true, message: 'Đã xóa Issue' })
 })
 
 // API Quản lý Module Documents (Chuẩn Frappe Document Management)
@@ -1573,14 +1658,14 @@ app.get('/api/workspaces/:id/documents-data', (req, res) => {
     const mapTypes = new Map<string, any>()
     ;(parentWs?.documentTypes || []).forEach((t: any) => mapTypes.set(t.id, t))
     ;(ws.documentTypes || []).forEach((t: any) => mapTypes.set(t.id, t))
-    const allTypes = mapTypes.size > 0 ? Array.from(mapTypes.values()) : defaultTypes
+    const allTypes = Array.from(mapTypes.values())
 
     const filteredTypes = allTypes.filter((t: any) => !t.companyId || t.companyId === targetCompId)
 
     const mapDocs = new Map<string, any>()
     ;(parentWs?.documents || []).forEach((d: any) => mapDocs.set(d.id, d))
     ;(ws.documents || []).forEach((d: any) => mapDocs.set(d.id, d))
-    const allDocs = mapDocs.size > 0 ? Array.from(mapDocs.values()) : defaultDocuments
+    const allDocs = Array.from(mapDocs.values())
 
     const childProjectIds = new Set((ws.projects || []).map((p: any) => p.id))
     const filteredDocs = allDocs.filter((d: any) => {
@@ -1599,13 +1684,13 @@ app.get('/api/workspaces/:id/documents-data', (req, res) => {
   // 2. Nếu là Workspace Cha: HỢP NHẤT TOÀN BỘ TÀI LIỆU TỪ CÁC WORKSPACE CON
   const childWorkspaces = getAllWorkspaces().filter((w) => w.parentWorkspaceId === ws.id)
   const mapTypes = new Map<string, any>()
-  ;(ws.documentTypes && ws.documentTypes.length > 0 ? ws.documentTypes : defaultTypes).forEach((t: any) => mapTypes.set(t.id, t))
+  ;(ws.documentTypes || []).forEach((t: any) => mapTypes.set(t.id, t))
   childWorkspaces.forEach((cw) => {
     ;(cw.documentTypes || []).forEach((t: any) => mapTypes.set(t.id, t))
   })
 
   const mapDocs = new Map<string, any>()
-  ;(ws.documents && ws.documents.length > 0 ? ws.documents : defaultDocuments).forEach((d: any) => mapDocs.set(d.id, d))
+  ;(ws.documents || []).forEach((d: any) => mapDocs.set(d.id, d))
   childWorkspaces.forEach((cw) => {
     ;(cw.documents || []).forEach((d: any) => mapDocs.set(d.id, d))
   })
@@ -2260,6 +2345,8 @@ app.post('/api/workspaces/:id/attendance/check-in', (req, res) => {
     date,
     checkInTime: `${hh}:${mm}:${ss}`,
     checkInTimestamp: Date.now(),
+    lateEntry: check.data.lateEntry,
+    status: check.data.status,
   }
   const { item, payload } = upsertShiftArrayItem(id, 'attendanceRecords', record)
   res.json({ success: true, record: item, ...payload })
@@ -2275,13 +2362,33 @@ app.post('/api/workspaces/:id/attendance/check-out', (req, res) => {
     return res.status(404).json({ success: false, message: 'Không tìm thấy bản ghi chấm công' })
   }
   const now = new Date()
+  const nowTs = Date.now()
   const hh = String(now.getHours()).padStart(2, '0')
   const mm = String(now.getMinutes()).padStart(2, '0')
   const ss = String(now.getSeconds()).padStart(2, '0')
+  const workingHours = existing.checkInTimestamp
+    ? Math.max(0, Math.round(((nowTs - existing.checkInTimestamp) / 3600000) * 100) / 100)
+    : 0
+
+  let earlyExit = false
+  if (!existing.isFlexible && existing.shiftTypeId) {
+    const st = (ws?.shiftTypes || []).find((s) => s.id === existing.shiftTypeId)
+    const endMin = st ? parseHHmmToMinutes(st.endTime) : null
+    if (endMin !== null) {
+      const nowMin = now.getHours() * 60 + now.getMinutes()
+      const grace = Math.max(0, Number(st?.earlyExitGraceMinutes || 0))
+      if (nowMin < endMin - grace) {
+        earlyExit = true
+      }
+    }
+  }
+
   const updatedRecord: AttendanceRecord = {
     ...existing,
     checkOutTime: `${hh}:${mm}:${ss}`,
-    checkOutTimestamp: Date.now(),
+    checkOutTimestamp: nowTs,
+    workingHours,
+    earlyExit,
   }
   const { item, payload } = upsertShiftArrayItem(id, 'attendanceRecords', updatedRecord)
   res.json({ success: true, record: item, ...payload })
@@ -2344,6 +2451,415 @@ const deleteWorkspaceHandler = async (req: express.Request, res: express.Respons
 
 app.delete('/api/workspaces/:id', deleteWorkspaceHandler)
 app.post('/api/workspaces/:id/delete', deleteWorkspaceHandler)
+
+// ==========================================
+// DATABASE EXPLORER / ADMIN APIs
+// Truy cập toàn bộ dữ liệu hệ thống (kể cả dữ liệu ẩn / mồ côi)
+// ==========================================
+
+const WORKSPACE_COLLECTION_KEYS = new Set([
+  'users',
+  'projects',
+  'tasks',
+  'issues',
+  'documentTypes',
+  'documents',
+  'meetingRooms',
+  'meetingBookings',
+  'shiftTypes',
+  'holidayTypes',
+  'workShifts',
+  'shiftAssignments',
+  'attendanceRecords',
+  'rooms',
+  'furnitures',
+  'chatHistory',
+  'pendingRequests',
+  'sharedUsers',
+])
+
+function getSafeFileSize(filePath: string): number {
+  try {
+    return fs.existsSync(filePath) ? fs.statSync(filePath).size : 0
+  } catch {
+    return 0
+  }
+}
+
+async function disconnectActiveRoomById(id: string) {
+  try {
+    const room = findActiveRoom(id)
+    if (room && room.roomName !== RoomType.LOBBY) {
+      room.autoDispose = true
+      await room.disconnect()
+    } else {
+      await matchMaker.remoteRoomCall(id, 'disconnect').catch(() => {})
+    }
+  } catch (err) {
+    console.warn('disconnectActiveRoomById warning:', err)
+  }
+}
+
+async function disconnectAllCustomActiveRooms() {
+  const allRooms = (matchMaker as any).rooms || {}
+  const rooms = Object.values(allRooms) as any[]
+  for (const r of rooms) {
+    if (r && r.roomName !== RoomType.LOBBY && r.roomName !== RoomType.PUBLIC) {
+      try {
+        r.autoDispose = true
+        await r.disconnect()
+      } catch (err) {
+        console.warn('Error disconnecting room during DB clear:', err)
+      }
+    }
+  }
+}
+
+function broadcastWorkspaceLiveSync(ws: StoredWorkspace, collection: string) {
+  const active = findActiveRoom(ws.id || ws.name)
+  if (!active || typeof active.broadcast !== 'function') return
+
+  if (collection === 'meetingRooms' || collection === 'meetingBookings') {
+    active.broadcast('MEETING_DATA_UPDATED', {
+      meetingRooms: ws.meetingRooms || [],
+      meetingBookings: ws.meetingBookings || [],
+    })
+  } else if (
+    collection === 'shiftTypes' ||
+    collection === 'holidayTypes' ||
+    collection === 'workShifts' ||
+    collection === 'shiftAssignments' ||
+    collection === 'attendanceRecords'
+  ) {
+    active.broadcast('SHIFT_DATA_UPDATED', {
+      shiftTypes: ws.shiftTypes || [],
+      holidayTypes: ws.holidayTypes || [],
+      workShifts: ws.workShifts || [],
+      shiftAssignments: ws.shiftAssignments || [],
+      attendanceRecords: ws.attendanceRecords || [],
+    })
+  } else if (
+    collection === 'users' ||
+    collection === 'projects' ||
+    collection === 'tasks' ||
+    collection === 'issues' ||
+    collection === 'documentTypes' ||
+    collection === 'documents'
+  ) {
+    active.broadcast('CORE_DATA_UPDATED', {
+      users: ws.users || [],
+      projects: ws.projects || [],
+      tasks: ws.tasks || [],
+      issues: ws.issues || [],
+      documentTypes: ws.documentTypes || [],
+      documents: ws.documents || [],
+    })
+  }
+}
+
+// GET /api/database/overview: Lấy snapshot toàn bộ dữ liệu trong server
+app.get('/api/database/overview', (_req, res) => {
+  try {
+    const rawWorkspaces = getAllWorkspaces()
+    const workspaces = rawWorkspaces.map(sanitizeWorkspace)
+    const companies = getAllCompanies()
+    const notifications = getAllNotifications()
+
+    const allRooms = (matchMaker as any).rooms || {}
+    const activeRooms = Object.values(allRooms)
+      .filter((r: any) => r && r.roomName !== RoomType.LOBBY)
+      .map((r: any) => ({
+        roomId: r.roomId,
+        roomName: r.roomName,
+        name: r.metadata?.name || r.roomName,
+        description: r.metadata?.description || '',
+        clients: typeof r.clients?.length === 'number' ? r.clients.length : 0,
+        maxClients: r.maxClients || 0,
+        ownerId: r.metadata?.ownerId || '',
+        ownerName: r.metadata?.ownerName || '',
+        shareMode: r.metadata?.shareMode || 'free',
+        isParent: r.metadata?.isParent ?? true,
+        parentWorkspaceId: r.metadata?.parentWorkspaceId || null,
+        hasPassword: !!r.metadata?.hasPassword,
+        inDatabase: r.roomName === RoomType.PUBLIC || Boolean(getWorkspaceById(r.roomId)),
+      }))
+
+    const hiddenWorkspaceCount = workspaces.filter(
+      (w: any) => w.isParent === false || !!w.parentWorkspaceId || w.shareMode === 'ask' || w.hasPassword
+    ).length
+
+    res.json({
+      success: true,
+      workspaces,
+      companies,
+      notifications,
+      activeRooms,
+      stats: {
+        workspaceCount: workspaces.length,
+        hiddenWorkspaceCount,
+        companyCount: companies.length,
+        notificationCount: notifications.length,
+        activeRoomCount: activeRooms.length,
+        fileSizes: {
+          workspacesBytes: getSafeFileSize(getWorkspaceStorageFilePath()),
+          companiesBytes: getSafeFileSize(getCompanyStorageFilePath()),
+          notificationsBytes: getSafeFileSize(getNotificationStorageFilePath()),
+        },
+      },
+    })
+  } catch (err: any) {
+    console.error('Error reading database overview:', err)
+    res.status(500).json({ success: false, message: err.message || 'Lỗi đọc cơ sở dữ liệu' })
+  }
+})
+
+// DELETE /api/database/workspaces/:id: Force xóa workspace cùng toàn bộ dữ liệu liên quan (workspace con, thông báo, phòng đang chạy)
+app.delete('/api/database/workspaces/:id', async (req, res) => {
+  const { id } = req.params
+  const allWorkspaces = getAllWorkspaces()
+  const ws = getWorkspaceById(id)
+
+  const targetsToDelete = allWorkspaces.filter(
+    (w) => w.id === id || w.name === id || w.parentWorkspaceId === id
+  )
+  const deletedIdSet = new Set<string>([id])
+  targetsToDelete.forEach((w) => {
+    if (w.id) deletedIdSet.add(w.id)
+    if (w.name) deletedIdSet.add(w.name)
+  })
+
+  const remaining = allWorkspaces.filter(
+    (w) => !deletedIdSet.has(w.id || '') && !deletedIdSet.has(w.name || '') && w.parentWorkspaceId !== id
+  )
+  replaceAllWorkspaces(remaining)
+
+  for (const delId of deletedIdSet) {
+    removeNotificationsForWorkspace(delId)
+  }
+
+  for (const delId of deletedIdSet) {
+    try {
+      const room = findActiveRoom(delId)
+      if (room && room.roomName !== RoomType.LOBBY) {
+        if (typeof room.broadcast === 'function') {
+          room.broadcast('WORKSPACE_DELETED')
+        }
+        room.autoDispose = true
+        await room.disconnect()
+      }
+    } catch (err) {
+      console.warn('Force delete workspace room warning:', err)
+    }
+  }
+
+  res.json({
+    success: true,
+    deletedWorkspaceIds: Array.from(deletedIdSet),
+    message: 'Đã xóa Workspace và toàn bộ dữ liệu liên quan khỏi Database',
+  })
+})
+
+// DELETE /api/database/workspaces/:workspaceId/items/:collection/:itemKey: Xóa 1 record con trong workspace
+app.delete('/api/database/workspaces/:workspaceId/items/:collection/:itemKey', (req, res) => {
+  const { workspaceId, collection } = req.params
+  const itemKey = decodeURIComponent(req.params.itemKey)
+
+  if (!WORKSPACE_COLLECTION_KEYS.has(collection)) {
+    return res.status(400).json({ success: false, message: `Collection "${collection}" không hợp lệ` })
+  }
+
+  const ws = getWorkspaceById(workspaceId)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại trong Database' })
+  }
+
+  const currentArr = Array.isArray((ws as any)[collection]) ? [...(ws as any)[collection]] : []
+  const nextArr = currentArr.filter((item: any, idx: number) => {
+    if (collection === 'sharedUsers') {
+      return String(idx) !== itemKey && String(item) !== itemKey
+    }
+    if (collection === 'meetingRooms') {
+      return String(item?.roomId) !== itemKey && String(item?.id) !== itemKey && String(idx) !== itemKey
+    }
+    if (collection === 'pendingRequests') {
+      return String(item?.userId) !== itemKey && String(item?.id) !== itemKey && String(idx) !== itemKey
+    }
+    const hasId = item && item.id !== undefined && item.id !== null
+    if (hasId && String(item.id) === itemKey) return false
+    return String(idx) !== itemKey
+  })
+
+  if (nextArr.length === currentArr.length) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy bản ghi cần xóa' })
+  }
+
+  const targetId = ws.id || ws.name
+  const patch: Record<string, any> = { [collection]: nextArr }
+
+  // Cascade-clean dữ liệu liên quan trong cùng workspace khi xóa từ Database Explorer
+  if (collection === 'projects') {
+    const validIds = new Set(nextArr.map((p: any) => p.id))
+    patch.tasks = (ws.tasks || []).filter((t: any) => !t.projectId || validIds.has(t.projectId))
+    patch.issues = (ws.issues || []).filter((i: any) => !i.projectId || validIds.has(i.projectId))
+    patch.documents = (ws.documents || []).filter((d: any) => !d.projectId || validIds.has(d.projectId))
+  } else if (collection === 'tasks') {
+    const validIds = new Set(nextArr.map((t: any) => t.id))
+    patch.issues = (ws.issues || []).map((i: any) =>
+      i.taskId && !validIds.has(i.taskId) ? { ...i, taskId: undefined, taskTitle: undefined } : i
+    )
+  } else if (collection === 'documentTypes') {
+    const validIds = new Set(nextArr.map((dt: any) => dt.id))
+    patch.documents = (ws.documents || []).filter((d: any) => validIds.has(d.typeId))
+  } else if (collection === 'shiftTypes') {
+    const validIds = new Set(nextArr.map((st: any) => st.id))
+    patch.workShifts = (ws.workShifts || []).filter((w: any) => w.isFlexible || validIds.has(w.shiftTypeId))
+    patch.shiftAssignments = (ws.shiftAssignments || []).filter(
+      (a: any) => a.isFlexible || validIds.has(a.shiftTypeId)
+    )
+  } else if (collection === 'workShifts') {
+    const validIds = new Set(nextArr.map((w: any) => w.id))
+    patch.shiftAssignments = (ws.shiftAssignments || []).filter(
+      (a: any) => !a.workShiftId || validIds.has(a.workShiftId)
+    )
+  } else if (collection === 'shiftAssignments') {
+    const validIds = new Set(nextArr.map((a: any) => a.id))
+    patch.attendanceRecords = (ws.attendanceRecords || []).filter((r: any) => validIds.has(r.assignmentId))
+  }
+
+  const updated = updateWorkspace(targetId, patch as any)
+  if (updated) {
+    broadcastWorkspaceLiveSync(updated, collection)
+    if (collection === 'shiftTypes' || collection === 'workShifts' || collection === 'shiftAssignments') {
+      broadcastWorkspaceLiveSync(updated, 'attendanceRecords')
+    }
+  }
+
+  res.json({ success: true, collection, count: nextArr.length })
+})
+
+// POST /api/database/workspaces/:workspaceId/items/:collection/clear: Xóa hết 1 collection con của workspace
+app.post('/api/database/workspaces/:workspaceId/items/:collection/clear', (req, res) => {
+  const { workspaceId, collection } = req.params
+  if (!WORKSPACE_COLLECTION_KEYS.has(collection)) {
+    return res.status(400).json({ success: false, message: `Collection "${collection}" không hợp lệ` })
+  }
+
+  const ws = getWorkspaceById(workspaceId)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại trong Database' })
+  }
+
+  const targetId = ws.id || ws.name
+  const patch: Record<string, any> = { [collection]: [] }
+
+  if (collection === 'projects') {
+    patch.tasks = (ws.tasks || []).filter((t: any) => !t.projectId)
+    patch.issues = (ws.issues || []).filter((i: any) => !i.projectId)
+    patch.documents = (ws.documents || []).filter((d: any) => !d.projectId)
+  } else if (collection === 'tasks') {
+    patch.issues = (ws.issues || []).map((i: any) => ({ ...i, taskId: undefined, taskTitle: undefined }))
+  } else if (collection === 'documentTypes') {
+    patch.documents = []
+  } else if (collection === 'shiftTypes') {
+    patch.workShifts = (ws.workShifts || []).filter((w: any) => w.isFlexible)
+    patch.shiftAssignments = (ws.shiftAssignments || []).filter((a: any) => a.isFlexible)
+  } else if (collection === 'workShifts') {
+    patch.shiftAssignments = (ws.shiftAssignments || []).filter((a: any) => !a.workShiftId)
+  } else if (collection === 'shiftAssignments') {
+    patch.attendanceRecords = []
+  }
+
+  const updated = updateWorkspace(targetId, patch as any)
+  if (updated) {
+    broadcastWorkspaceLiveSync(updated, collection)
+    if (collection === 'shiftTypes' || collection === 'workShifts' || collection === 'shiftAssignments') {
+      broadcastWorkspaceLiveSync(updated, 'attendanceRecords')
+    }
+  }
+
+  res.json({ success: true, collection, count: 0 })
+})
+
+// DELETE /api/database/companies/:id: Force xóa công ty & gỡ liên kết FK
+app.delete('/api/database/companies/:id', (req, res) => {
+  const { id } = req.params
+  removeCompany(id)
+  const updatedWs = getAllWorkspaces().map((w) => {
+    if (w.companyId === id || w.company?.id === id) {
+      return {
+        ...w,
+        companyId: '',
+        companyName: '',
+        departmentId: '',
+        departmentName: '',
+        company: w.company?.id === id ? undefined : w.company,
+      }
+    }
+    return w
+  })
+  replaceAllWorkspaces(updatedWs)
+  res.json({ success: true, message: 'Đã xóa công ty khỏi Database' })
+})
+
+// DELETE /api/database/notifications/:id: Xóa 1 thông báo bất kỳ
+app.delete('/api/database/notifications/:id', (req, res) => {
+  const { id } = req.params
+  removeNotification(id)
+  res.json({ success: true, message: 'Đã xóa thông báo khỏi Database' })
+})
+
+// DELETE /api/database/active-rooms/:roomId: Ngắt kết nối 1 Colyseus room đang chạy trong RAM
+app.delete('/api/database/active-rooms/:roomId', async (req, res) => {
+  const { roomId } = req.params
+  const room = findActiveRoom(roomId)
+  if (room && room.roomName === RoomType.LOBBY) {
+    return res.status(400).json({ success: false, message: 'Không thể ngắt phòng Lobby hệ thống' })
+  }
+  await disconnectActiveRoomById(roomId)
+  res.json({ success: true, message: 'Đã ngắt phòng hoạt động' })
+})
+
+// POST /api/database/clear: Xóa hết theo từng bảng hoặc toàn bộ DB
+app.post('/api/database/clear', async (req, res) => {
+  const { target } = req.body || {}
+  if (!['workspaces', 'companies', 'notifications', 'activeRooms', 'all'].includes(target)) {
+    return res.status(400).json({ success: false, message: 'Target xóa hết không hợp lệ' })
+  }
+
+  try {
+    if (target === 'activeRooms' || target === 'workspaces' || target === 'all') {
+      await disconnectAllCustomActiveRooms()
+    }
+
+    if (target === 'workspaces' || target === 'all') {
+      clearAllWorkspaces()
+      clearAllNotifications()
+    }
+
+    if (target === 'companies' || target === 'all') {
+      clearAllCompanies()
+      if (target === 'companies') {
+        const cleaned = getAllWorkspaces().map((w) => ({
+          ...w,
+          companyId: '',
+          companyName: '',
+          departmentId: '',
+          departmentName: '',
+        }))
+        replaceAllWorkspaces(cleaned)
+      }
+    }
+
+    if (target === 'notifications' || target === 'all') {
+      clearAllNotifications()
+    }
+
+    res.json({ success: true, target, message: `Đã xóa hết dữ liệu (${target})` })
+  } catch (err: any) {
+    console.error('Error clearing database:', err)
+    res.status(500).json({ success: false, message: err.message || 'Lỗi khi xóa hết dữ liệu' })
+  }
+})
 
 const server = http.createServer(app)
 const gameServer = new Server({

@@ -27,7 +27,7 @@ import DateRangeIcon from '@mui/icons-material/DateRange'
 import PersonIcon from '@mui/icons-material/Person'
 import RocketLaunchIcon from '@mui/icons-material/RocketLaunch'
 
-import { WorkspaceTask, WorkspaceProject, WorkspaceUser } from '../types/core'
+import { WorkspaceTask, WorkspaceProject, WorkspaceUser, WorkspaceIssue } from '../types/core'
 import {
   StyledConfigDialog,
   DialogHeaderRow as HeaderRow,
@@ -138,6 +138,7 @@ interface Props {
   roomId: string
   tasks: WorkspaceTask[]
   projects: WorkspaceProject[]
+  issues?: WorkspaceIssue[]
   users: WorkspaceUser[]
   onSave: (updatedTasks: WorkspaceTask[]) => void
 }
@@ -148,6 +149,7 @@ export default function TaskConfigDialog({
   roomId,
   tasks,
   projects,
+  issues = [],
   users,
   onSave,
 }: Props) {
@@ -162,7 +164,7 @@ export default function TaskConfigDialog({
   const [formTitle, setFormTitle] = useState('')
   const [formProjectId, setFormProjectId] = useState('')
   const [formAssignee, setFormAssignee] = useState('')
-  const [formStatus, setFormStatus] = useState<'Open' | 'Working' | 'Pending Review' | 'Completed' | 'Cancelled'>('Open')
+  const [formStatus, setFormStatus] = useState<WorkspaceTask['status']>('Open')
   const [formPriority, setFormPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium')
   const [formDueDate, setFormDueDate] = useState('')
   const [formDescription, setFormDescription] = useState('')
@@ -266,6 +268,12 @@ export default function TaskConfigDialog({
   }
 
   const handleDelete = (id: string) => {
+    const linkedIssue = (issues || []).find((i) => i.taskId === id)
+    if (linkedIssue) {
+      setErrorMsg(`Không thể xóa công việc vì Issue "${linkedIssue.title}" đang liên kết với công việc này.`)
+      return
+    }
+    setErrorMsg('')
     setTaskList(taskList.filter((t) => t.id !== id))
   }
 
@@ -299,7 +307,7 @@ export default function TaskConfigDialog({
   }
 
   const filteredTasks = taskList.filter((t) => {
-    const matchSearch = t.title.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchSearch = (t.title || '').toLowerCase().includes(searchTerm.toLowerCase())
     const matchProject = projectFilter === 'All' || t.projectId === projectFilter
     const matchStatus = statusFilter === 'All' || t.status === statusFilter
     return matchSearch && matchProject && matchStatus
@@ -434,6 +442,7 @@ export default function TaskConfigDialog({
                   <MenuItem value="Open">Open (Chưa bắt đầu)</MenuItem>
                   <MenuItem value="Working">Working (Đang thực hiện)</MenuItem>
                   <MenuItem value="Pending Review">Pending Review (Chờ duyệt)</MenuItem>
+                  <MenuItem value="Overdue">Overdue (Quá hạn)</MenuItem>
                   <MenuItem value="Completed">Completed (Đã xong)</MenuItem>
                   <MenuItem value="Cancelled">Cancelled (Hủy)</MenuItem>
                 </Select>

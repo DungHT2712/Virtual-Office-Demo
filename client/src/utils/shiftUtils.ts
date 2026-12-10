@@ -189,6 +189,7 @@ export function evaluateAssignmentForDate(
   holidayTypes: HolidayType[],
   workShifts: WorkShift[]
 ): EvaluatedDayShift | null {
+  if (!assignment || assignment.status === 'Inactive') return null
   if (!assignment.startDate || !assignment.endDate) return null
   if (dateStr < assignment.startDate || dateStr > assignment.endDate) return null
 

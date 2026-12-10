@@ -8,6 +8,7 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime'
 import EventBusyIcon from '@mui/icons-material/EventBusy'
 import AssignmentIndIcon from '@mui/icons-material/AssignmentInd'
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
+import FactCheckIcon from '@mui/icons-material/FactCheck'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
@@ -45,6 +46,7 @@ export default function ShiftSidebar({ users = [] }: Props) {
   const holidayTypes = useAppSelector((state) => state.shift.holidayTypes)
   const workShifts = useAppSelector((state) => state.shift.workShifts)
   const shiftAssignments = useAppSelector((state) => state.shift.shiftAssignments)
+  const attendanceRecords = useAppSelector((state) => state.shift.attendanceRecords)
 
   const [visible, setVisible] = useState(() => {
     const stored = localStorage.getItem('skyoffice_shift_sidebar_visible')
@@ -126,6 +128,14 @@ export default function ShiftSidebar({ users = [] }: Props) {
       color: '#ec4899',
       bg: 'rgba(236, 72, 153, 0.16)',
       icon: <CalendarMonthIcon style={{ fontSize: 15 }} />,
+    },
+    {
+      tab: 5,
+      title: 'Chấm công',
+      sub: `${(attendanceRecords || []).length} lượt chấm công`,
+      color: '#14b8a6',
+      bg: 'rgba(20, 184, 166, 0.16)',
+      icon: <FactCheckIcon style={{ fontSize: 15 }} />,
     },
   ]
 

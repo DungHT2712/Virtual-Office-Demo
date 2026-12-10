@@ -34,6 +34,8 @@ export function useUnreadNotificationCount(userId?: string) {
     const onUnreadUpdate = (e: any) => {
       if (typeof e.detail?.count === 'number') {
         setUnreadCount(e.detail.count)
+      } else if (e.detail?.refresh) {
+        updateCount()
       }
     }
     window.addEventListener('skyoffice_unread_count_updated', onUnreadUpdate)

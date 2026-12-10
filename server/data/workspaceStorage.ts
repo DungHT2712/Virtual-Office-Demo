@@ -35,9 +35,16 @@ export interface WorkspaceUser {
   username: string
   password?: string
   email?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
   /** @foreignKey -> CompanyDepartment.id */
   departmentId?: string
   role?: string
+  userType?: 'System User' | 'Employee'
+  designation?: string
+  /** @foreignKey -> WorkspaceUser.id */
+  reportsTo?: string
+  phone?: string
   status?: 'active' | 'disabled'
 }
 
@@ -68,15 +75,47 @@ export interface WorkspaceTask {
   /** @foreignKey -> WorkspaceProject.id */
   projectId?: string
   projectName?: string
+  /** @foreignKey -> WorkspaceIssue.id */
+  issueId?: string
+  /** @foreignKey -> WorkspaceTask.id */
+  parentTaskId?: string
   /** @foreignKey -> WorkspaceCompany.id */
   companyId?: string
   /** @foreignKey -> WorkspaceUser.id */
   assigneeId?: string
   assigneeName?: string
-  status: 'Open' | 'Working' | 'Pending Review' | 'Completed' | 'Cancelled'
+  status: 'Open' | 'Working' | 'Pending Review' | 'Overdue' | 'Completed' | 'Cancelled'
   priority?: 'Low' | 'Medium' | 'High' | 'Urgent'
   dueDate?: string
   progress?: number
+  description?: string
+}
+
+export interface WorkspaceIssue {
+  /** @primaryKey */
+  id: string
+  title: string
+  code?: string
+  /** @foreignKey -> WorkspaceProject.id */
+  projectId?: string
+  projectName?: string
+  /** @foreignKey -> WorkspaceTask.id */
+  taskId?: string
+  taskTitle?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  /** @foreignKey -> WorkspaceUser.id */
+  reporterId?: string
+  reporterName?: string
+  /** @foreignKey -> WorkspaceUser.id */
+  assigneeId?: string
+  assigneeName?: string
+  status: 'Open' | 'Replied' | 'On Hold' | 'Resolved' | 'Closed'
+  priority?: 'Low' | 'Medium' | 'High' | 'Urgent'
+  issueType?: 'Bug' | 'Feature Request' | 'Support' | 'Infrastructure' | 'Other'
+  openingDate?: string
+  resolutionDate?: string
+  resolutionDetails?: string
   description?: string
 }
 
@@ -145,6 +184,10 @@ export interface ShiftType {
   name: string
   startTime: string
   endTime: string
+  lateEntryGraceMinutes?: number
+  earlyExitGraceMinutes?: number
+  /** @foreignKey -> HolidayType.id */
+  defaultHolidayTypeId?: string
   color?: string
   description?: string
   createdAt?: number
@@ -156,6 +199,10 @@ export interface HolidayType {
   name: string
   dates: string[]
   isDefaultVietnamHolidays: boolean
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  fromDate?: string
+  toDate?: string
   description?: string
   createdAt?: number
 }
@@ -181,6 +228,8 @@ export interface ShiftAssignment {
   userNames?: string[]
   /** @foreignKey -> WorkShift.id */
   workShiftId?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
   isFlexible: boolean
   /** @foreignKey -> ShiftType.id */
   shiftTypeId?: string
@@ -189,6 +238,7 @@ export interface ShiftAssignment {
   workingDays: number[]
   startDate: string
   endDate: string
+  status?: 'Active' | 'Inactive'
   note?: string
   createdAt?: number
 }
@@ -212,6 +262,10 @@ export interface AttendanceRecord {
   checkInTimestamp: number
   checkOutTime?: string
   checkOutTimestamp?: number
+  status?: 'Present' | 'Late' | 'Half Day' | 'Absent' | 'Work From Home'
+  lateEntry?: boolean
+  earlyExit?: boolean
+  workingHours?: number
 }
 
 export interface StoredRoomLayout {
@@ -270,6 +324,7 @@ export interface StoredWorkspace {
   users?: WorkspaceUser[]
   projects?: WorkspaceProject[]
   tasks?: WorkspaceTask[]
+  issues?: WorkspaceIssue[]
   documentTypes?: DocumentType[]
   documents?: WorkspaceDocument[]
   rooms?: StoredRoomLayout[]
@@ -378,6 +433,26 @@ export function removeWorkspace(id: string) {
   } catch (err) {
     console.error('Error removing workspace from storage:', err)
   }
+}
+
+export function replaceAllWorkspaces(list: StoredWorkspace[]) {
+  try {
+    flushWorkspaceCache(list)
+  } catch (err) {
+    console.error('Error replacing workspaces in storage:', err)
+  }
+}
+
+export function clearAllWorkspaces() {
+  try {
+    flushWorkspaceCache([])
+  } catch (err) {
+    console.error('Error clearing workspaces from storage:', err)
+  }
+}
+
+export function getWorkspaceStorageFilePath(): string {
+  return STORAGE_FILE
 }
 
 export function appendChatMessage(workspaceId: string, message: StoredChatMessage) {

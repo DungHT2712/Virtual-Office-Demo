@@ -154,3 +154,11 @@ export function clearNotificationsForUser(userId: string) {
   const all = getAllNotifications().filter((n) => n.targetUserId !== userId)
   saveAllNotifications(all)
 }
+
+export function clearAllNotifications() {
+  saveAllNotifications([])
+}
+
+export function getNotificationStorageFilePath(): string {
+  return STORAGE_FILE
+}

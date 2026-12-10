@@ -58,7 +58,7 @@ export default function DocumentSidebar({ projects = [], users = [] }: Props) {
     return localStorage.getItem('skyoffice_document_sidebar_collapsed') === 'true'
   })
 
-  // State Document Types & Documents
+  // State Document Types & Documents (mặc định trống nếu chưa có dữ liệu)
   const [documentTypes, setDocumentTypes] = useState<DocumentType[]>(() => {
     try {
       const stored = localStorage.getItem(`skyoffice_doc_types_${roomId}`)
@@ -66,7 +66,7 @@ export default function DocumentSidebar({ projects = [], users = [] }: Props) {
     } catch (e) {
       console.error(e)
     }
-    return DEFAULT_DOCUMENT_TYPES
+    return []
   })
 
   const [documents, setDocuments] = useState<WorkspaceDocument[]>(() => {
@@ -76,7 +76,7 @@ export default function DocumentSidebar({ projects = [], users = [] }: Props) {
     } catch (e) {
       console.error(e)
     }
-    return DEFAULT_DOCUMENTS
+    return []
   })
 
   // Dialogs
@@ -94,14 +94,12 @@ export default function DocumentSidebar({ projects = [], users = [] }: Props) {
         if (res.ok) {
           const data = await res.json()
           if (data.success && isMounted) {
-            if (data.documentTypes && data.documentTypes.length > 0) {
-              setDocumentTypes(data.documentTypes)
-              localStorage.setItem(`skyoffice_doc_types_${roomId}`, JSON.stringify(data.documentTypes))
-            }
-            if (data.documents && data.documents.length > 0) {
-              setDocuments(data.documents)
-              localStorage.setItem(`skyoffice_docs_${roomId}`, JSON.stringify(data.documents))
-            }
+            const nextTypes = Array.isArray(data.documentTypes) ? data.documentTypes : []
+            const nextDocs = Array.isArray(data.documents) ? data.documents : []
+            setDocumentTypes(nextTypes)
+            setDocuments(nextDocs)
+            localStorage.setItem(`skyoffice_doc_types_${roomId}`, JSON.stringify(nextTypes))
+            localStorage.setItem(`skyoffice_docs_${roomId}`, JSON.stringify(nextDocs))
           }
         }
       } catch (err) {

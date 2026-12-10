@@ -176,6 +176,10 @@ export default function UserConfigDialog({
   const [formEmail, setFormEmail] = useState('')
   const [formDeptId, setFormDeptId] = useState('')
   const [formRole, setFormRole] = useState('Member')
+  const [formUserType, setFormUserType] = useState<'System User' | 'Employee'>('System User')
+  const [formDesignation, setFormDesignation] = useState('')
+  const [formReportsTo, setFormReportsTo] = useState('')
+  const [formStatus, setFormStatus] = useState<'active' | 'disabled'>('active')
   const [showPassword, setShowPassword] = useState(false)
 
   // Current user's own profile state
@@ -217,6 +221,8 @@ export default function UserConfigDialog({
     }
   }
 
+  const safeDepartments = company?.departments || []
+
   const handleStartAdd = () => {
     setIsEditing(true)
     setEditUserId(null)
@@ -224,20 +230,28 @@ export default function UserConfigDialog({
     setFormUsername('')
     setFormPassword('')
     setFormEmail('')
-    setFormDeptId(company.departments[0]?.id || '')
-    setFormRole('Member')
+    setFormDeptId(safeDepartments[0]?.id || '')
+    setFormRole('Employee')
+    setFormUserType('Employee')
+    setFormDesignation('')
+    setFormReportsTo('')
+    setFormStatus('active')
     setShowPassword(false)
   }
 
   const handleStartEdit = (user: WorkspaceUser) => {
     setIsEditing(true)
     setEditUserId(user.id)
-    setFormName(user.name)
-    setFormUsername(user.username)
+    setFormName(user.name || '')
+    setFormUsername(user.username || '')
     setFormPassword(user.password || '')
     setFormEmail(user.email || '')
     setFormDeptId(user.departmentId || '')
     setFormRole(user.role || 'Member')
+    setFormUserType(user.userType || 'System User')
+    setFormDesignation(user.designation || '')
+    setFormReportsTo(user.reportsTo || '')
+    setFormStatus(user.status || 'active')
     setShowPassword(false)
   }
 
@@ -255,8 +269,13 @@ export default function UserConfigDialog({
                 username: formUsername.trim(),
                 password: formPassword,
                 email: formEmail.trim(),
+                companyId: company?.id || u.companyId,
                 departmentId: formDeptId,
                 role: formRole,
+                userType: formUserType,
+                designation: formDesignation.trim(),
+                reportsTo: formReportsTo || undefined,
+                status: formStatus,
               }
             : u
         )
@@ -268,10 +287,14 @@ export default function UserConfigDialog({
         name: formName.trim(),
         username: formUsername.trim(),
         password: formPassword,
-        email: formEmail.trim() || `${formUsername.trim()}@${company.domain || 'office.local'}`,
-        departmentId: formDeptId || company.departments[0]?.id,
+        email: formEmail.trim() || `${formUsername.trim()}@${company?.domain || 'office.local'}`,
+        companyId: company?.id,
+        departmentId: formDeptId || safeDepartments[0]?.id,
         role: formRole,
-        status: 'active',
+        userType: formUserType,
+        designation: formDesignation.trim(),
+        reportsTo: formReportsTo || undefined,
+        status: formStatus,
       }
       setUserList([...userList, newUser])
     }
@@ -352,8 +375,9 @@ export default function UserConfigDialog({
 
   const filteredUsers = userList.filter(
     (u) =>
-      u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.username.toLowerCase().includes(searchTerm.toLowerCase())
+      (u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (u.username || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (u.designation || '').toLowerCase().includes(searchTerm.toLowerCase())
   )
 
   const textFieldStyles = {
@@ -372,8 +396,13 @@ export default function UserConfigDialog({
 
   const getDepartmentName = (deptId?: string) => {
     if (!deptId) return 'Chưa phân bổ'
-    const found = company.departments.find((d) => d.id === deptId)
+    const found = safeDepartments.find((d) => d.id === deptId)
     return found ? found.name : deptId
+  }
+
+  const getUserNameById = (uid?: string) => {
+    if (!uid) return ''
+    return userList.find((u) => u.id === uid)?.name || uid
   }
 
   return (
@@ -605,7 +634,7 @@ export default function UserConfigDialog({
                       onChange={(e) => setFormDeptId(e.target.value)}
                       sx={{ color: '#f8fafc' }}
                     >
-                      {company.departments.map((dept) => (
+                      {safeDepartments.map((dept) => (
                         <MenuItem key={dept.id} value={dept.id}>
                           {dept.name}
                         </MenuItem>
@@ -623,10 +652,70 @@ export default function UserConfigDialog({
                       sx={{ color: '#f8fafc' }}
                     >
                       <MenuItem value="Workspace Owner">Workspace Owner (Chủ sở hữu)</MenuItem>
-                      <MenuItem value="System Manager">System Manager (Quản trị viên)</MenuItem>
+                      <MenuItem value="System Manager">System Manager (Quản trị hệ thống)</MenuItem>
+                      <MenuItem value="HR Manager">HR Manager (Quản lý nhân sự)</MenuItem>
+                      <MenuItem value="HR User">HR User (Chuyên viên nhân sự)</MenuItem>
+                      <MenuItem value="Projects Manager">Projects Manager (Quản lý dự án)</MenuItem>
+                      <MenuItem value="Projects User">Projects User (Thành viên dự án)</MenuItem>
                       <MenuItem value="Department Head">Department Head (Trưởng phòng)</MenuItem>
+                      <MenuItem value="Employee">Employee (Nhân viên)</MenuItem>
                       <MenuItem value="Member">Member (Thành viên)</MenuItem>
                       <MenuItem value="Guest">Guest (Khách)</MenuItem>
+                    </Select>
+                  </FormControl>
+
+                  <FormControl fullWidth size="small" sx={textFieldStyles}>
+                    <InputLabel>Loại tài khoản (User Type)</InputLabel>
+                    <Select
+                      value={formUserType}
+                      label="Loại tài khoản (User Type)"
+                      onChange={(e) => setFormUserType(e.target.value as 'System User' | 'Employee')}
+                      sx={{ color: '#f8fafc' }}
+                    >
+                      <MenuItem value="System User">System User (Quản trị / Hệ thống)</MenuItem>
+                      <MenuItem value="Employee">Employee (Nhân sự HRMS)</MenuItem>
+                    </Select>
+                  </FormControl>
+
+                  <TextField
+                    label="Chức danh (Designation)"
+                    value={formDesignation}
+                    onChange={(e) => setFormDesignation(e.target.value)}
+                    size="small"
+                    fullWidth
+                    placeholder="VD: Backend Engineer, HR Lead..."
+                    sx={textFieldStyles}
+                  />
+
+                  <FormControl fullWidth size="small" sx={textFieldStyles}>
+                    <InputLabel>Báo cáo cho (Reports To)</InputLabel>
+                    <Select
+                      value={formReportsTo}
+                      label="Báo cáo cho (Reports To)"
+                      onChange={(e) => setFormReportsTo(e.target.value)}
+                      sx={{ color: '#f8fafc' }}
+                    >
+                      <MenuItem value="">-- Không có --</MenuItem>
+                      {userList
+                        .filter((u) => u.id !== editUserId)
+                        .map((u) => (
+                          <MenuItem key={u.id} value={u.id}>
+                            {u.name} (@{u.username})
+                          </MenuItem>
+                        ))}
+                    </Select>
+                  </FormControl>
+
+                  <FormControl fullWidth size="small" sx={textFieldStyles}>
+                    <InputLabel>Trạng thái (Status)</InputLabel>
+                    <Select
+                      value={formStatus}
+                      label="Trạng thái (Status)"
+                      onChange={(e) => setFormStatus(e.target.value as 'active' | 'disabled')}
+                      sx={{ color: '#f8fafc' }}
+                    >
+                      <MenuItem value="active">Active (Đang hoạt động)</MenuItem>
+                      <MenuItem value="disabled">Disabled (Vô hiệu hóa)</MenuItem>
                     </Select>
                   </FormControl>
                 </FormGrid>
@@ -728,9 +817,15 @@ export default function UserConfigDialog({
                               }}
                             />
                           </div>
-                          <div className="username">@{user.username}</div>
+                          <div className="username">
+                            @{user.username}
+                            {user.designation ? ` • ${user.designation}` : ''}
+                            {user.status === 'disabled' ? ' • [Đã khóa]' : ''}
+                          </div>
                           <div className="meta">
-                            <span>Phòng ban: {getDepartmentName(user.departmentId)}</span>
+                            <span>Công ty: {company?.name || 'N/A'}</span>
+                            <span>• Phòng ban: {getDepartmentName(user.departmentId)}</span>
+                            {user.reportsTo && <span>• Báo cáo: {getUserNameById(user.reportsTo)}</span>}
                             {user.password ? <span>• Mật khẩu: ••••••••</span> : <span>• Chưa đặt mật khẩu</span>}
                           </div>
                         </UserDetails>

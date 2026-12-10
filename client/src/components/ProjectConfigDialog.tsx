@@ -27,7 +27,7 @@ import DateRangeIcon from '@mui/icons-material/DateRange'
 import PersonIcon from '@mui/icons-material/Person'
 import BusinessIcon from '@mui/icons-material/Business'
 
-import { WorkspaceProject, WorkspaceCompany, WorkspaceUser, WorkspaceTask } from '../types/core'
+import { WorkspaceProject, WorkspaceCompany, WorkspaceUser, WorkspaceTask, WorkspaceIssue } from '../types/core'
 import {
   StyledConfigDialog,
   DialogHeaderRow as HeaderRow,
@@ -162,6 +162,7 @@ interface Props {
   roomId: string
   projects: WorkspaceProject[]
   tasks: WorkspaceTask[]
+  issues?: WorkspaceIssue[]
   company: WorkspaceCompany
   users: WorkspaceUser[]
   onSave: (updatedProjects: WorkspaceProject[]) => void
@@ -173,6 +174,7 @@ export default function ProjectConfigDialog({
   roomId,
   projects,
   tasks,
+  issues = [],
   company,
   users,
   onSave,
@@ -298,6 +300,11 @@ export default function ProjectConfigDialog({
       setErrorMsg(`Không thể xóa dự án vì đang có ${taskCount} công việc (Task) thuộc dự án này.`)
       return
     }
+    const issueCount = getProjectIssueCount(id)
+    if (issueCount > 0) {
+      setErrorMsg(`Không thể xóa dự án vì đang có ${issueCount} vấn đề (Issue) thuộc dự án này.`)
+      return
+    }
     setErrorMsg('')
     setProjectList(projectList.filter((p) => p.id !== id))
   }
@@ -333,7 +340,7 @@ export default function ProjectConfigDialog({
 
   const filteredProjects = projectList.filter((p) => {
     const matchSearch =
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (p.code && p.code.toLowerCase().includes(searchTerm.toLowerCase()))
     const matchStatus = statusFilter === 'All' || p.status === statusFilter
     return matchSearch && matchStatus
@@ -372,6 +379,10 @@ export default function ProjectConfigDialog({
 
   const getProjectTaskCount = (projectId: string) => {
     return tasks.filter((t) => t.projectId === projectId).length
+  }
+
+  const getProjectIssueCount = (projectId: string) => {
+    return (issues || []).filter((i) => i.projectId === projectId).length
   }
 
   const textFieldStyles = {
@@ -655,6 +666,7 @@ export default function ProjectConfigDialog({
                 const sColor = getStatusColor(proj.status)
                 const pColor = getPriorityColor(proj.priority)
                 const taskCount = getProjectTaskCount(proj.id)
+                const issueCount = getProjectIssueCount(proj.id)
                 const deptName = getDepartmentName(proj.departmentId)
 
                 return (
@@ -742,8 +754,9 @@ export default function ProjectConfigDialog({
                           </span>
                         </div>
                       )}
-                      <div className="meta-item" style={{ marginLeft: 'auto', fontWeight: 600, color: '#f8fafc' }}>
+                      <div className="meta-item" style={{ marginLeft: 'auto', fontWeight: 600, color: '#f8fafc', gap: 10 }}>
                         <span>{taskCount} tasks</span>
+                        <span style={{ color: issueCount > 0 ? '#fb7185' : '#94a3b8' }}>{issueCount} issues</span>
                       </div>
                     </ProjectMeta>
                   </ProjectCard>

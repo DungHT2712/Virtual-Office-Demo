@@ -24,6 +24,7 @@ import EventBusyIcon from '@mui/icons-material/EventBusy'
 import WorkHistoryIcon from '@mui/icons-material/WorkHistory'
 import AssignmentIndIcon from '@mui/icons-material/AssignmentInd'
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
+import FactCheckIcon from '@mui/icons-material/FactCheck'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
@@ -374,6 +375,9 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
   const [stName, setStName] = useState('')
   const [stStartTime, setStStartTime] = useState('08:00')
   const [stEndTime, setStEndTime] = useState('17:00')
+  const [stLateGrace, setStLateGrace] = useState<number>(0)
+  const [stEarlyGrace, setStEarlyGrace] = useState<number>(0)
+  const [stDefaultHolidayId, setStDefaultHolidayId] = useState('')
   const [stColor, setStColor] = useState(SHIFT_COLOR_PRESETS[0])
   const [stDesc, setStDesc] = useState('')
 
@@ -382,6 +386,9 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
     setStName('')
     setStStartTime('08:00')
     setStEndTime('17:00')
+    setStLateGrace(0)
+    setStEarlyGrace(0)
+    setStDefaultHolidayId('')
     setStColor(SHIFT_COLOR_PRESETS[0])
     setStDesc('')
   }
@@ -405,6 +412,9 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
           name: stName.trim(),
           startTime: stStartTime,
           endTime: stEndTime,
+          lateEntryGraceMinutes: Math.max(0, Number(stLateGrace) || 0),
+          earlyExitGraceMinutes: Math.max(0, Number(stEarlyGrace) || 0),
+          defaultHolidayTypeId: stDefaultHolidayId || undefined,
           color: stColor,
           description: stDesc.trim(),
         }),
@@ -644,6 +654,9 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
     return toLocalDateString(d)
   })
   const [saNote, setSaNote] = useState('')
+  const [saStatus, setSaStatus] = useState<'Active' | 'Inactive'>('Active')
+  const [attFilterUserId, setAttFilterUserId] = useState<string>('ALL')
+  const [attFilterDate, setAttFilterDate] = useState<string>('')
 
   const selectedAssignmentWorkShift = useMemo(
     () => workShifts.find((w) => w.id === saWorkShiftId),
@@ -659,6 +672,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
     d.setDate(d.getDate() + 30)
     setSaEndDate(toLocalDateString(d))
     setSaNote('')
+    setSaStatus('Active')
   }
 
   const handleSaveAssignment = async () => {
@@ -697,6 +711,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
           workingDays: selectedAssignmentWorkShift.workingDays,
           startDate: saStartDate,
           endDate: saEndDate,
+          status: saStatus,
           note: saNote.trim(),
         }),
       })
@@ -930,6 +945,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
           <Tab icon={<WorkHistoryIcon sx={{ fontSize: 17 }} />} iconPosition="start" label={`Ca làm (${workShifts.length})`} />
           <Tab icon={<AssignmentIndIcon sx={{ fontSize: 17 }} />} iconPosition="start" label={`Phân ca làm (${shiftAssignments.length})`} />
           <Tab icon={<CalendarMonthIcon sx={{ fontSize: 17 }} />} iconPosition="start" label="Bảng phân ca" />
+          <Tab icon={<FactCheckIcon sx={{ fontSize: 17 }} />} iconPosition="start" label={`Chấm công (${attendanceRecords.length})`} />
         </Tabs>
       </TabContainer>
 
@@ -989,6 +1005,43 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                   InputLabelProps={{ shrink: true }}
                   sx={darkInputSx}
                 />
+              </FormGrid>
+
+              <FormGrid $cols={3} style={{ marginTop: 12 }}>
+                <TextField
+                  label="Cho phép đi muộn (phút)"
+                  type="number"
+                  size="small"
+                  inputProps={{ min: 0, max: 180 }}
+                  value={stLateGrace}
+                  onChange={(e) => setStLateGrace(Math.max(0, Number(e.target.value) || 0))}
+                  sx={darkInputSx}
+                />
+                <TextField
+                  label="Cho phép về sớm (phút)"
+                  type="number"
+                  size="small"
+                  inputProps={{ min: 0, max: 180 }}
+                  value={stEarlyGrace}
+                  onChange={(e) => setStEarlyGrace(Math.max(0, Number(e.target.value) || 0))}
+                  sx={darkInputSx}
+                />
+                <FormControl size="small" fullWidth sx={darkInputSx}>
+                  <InputLabel>Bộ ngày nghỉ mặc định (Holiday List)</InputLabel>
+                  <Select
+                    value={stDefaultHolidayId}
+                    label="Bộ ngày nghỉ mặc định (Holiday List)"
+                    onChange={(e) => setStDefaultHolidayId(e.target.value)}
+                    MenuProps={darkMenuProps}
+                  >
+                    <MenuItem value="">-- Không mặc định --</MenuItem>
+                    {holidayTypes.map((ht) => (
+                      <MenuItem key={ht.id} value={ht.id}>
+                        {ht.name} ({(ht.dates || []).length} ngày)
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
               </FormGrid>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginTop: 12 }}>
@@ -1069,6 +1122,20 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                               fontSize: 11,
                             }}
                           />
+                          {(st.lateEntryGraceMinutes || 0) > 0 && (
+                            <Chip
+                              size="small"
+                              label={`Trễ cho phép: ${st.lateEntryGraceMinutes}p`}
+                              sx={{ height: 22, bgcolor: 'rgba(245,158,11,0.14)', color: '#fbbf24', fontSize: 11 }}
+                            />
+                          )}
+                          {(st.earlyExitGraceMinutes || 0) > 0 && (
+                            <Chip
+                              size="small"
+                              label={`Về sớm cho phép: ${st.earlyExitGraceMinutes}p`}
+                              sx={{ height: 22, bgcolor: 'rgba(168,85,247,0.14)', color: '#d8b4fe', fontSize: 11 }}
+                            />
+                          )}
                         </div>
                         {st.description && (
                           <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>{st.description}</div>
@@ -1083,6 +1150,9 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                               setStName(st.name)
                               setStStartTime(st.startTime)
                               setStEndTime(st.endTime)
+                              setStLateGrace(st.lateEntryGraceMinutes || 0)
+                              setStEarlyGrace(st.earlyExitGraceMinutes || 0)
+                              setStDefaultHolidayId(st.defaultHolidayTypeId || '')
                               setStColor(st.color || SHIFT_COLOR_PRESETS[0])
                               setStDesc(st.description || '')
                             }}
@@ -1455,7 +1525,14 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                   <Select
                     value={wsShiftTypeId}
                     label={`Loại ca làm ${wsIsFlexible ? '(Không cần khi chấm công tự do)' : ''}`}
-                    onChange={(e) => setWsShiftTypeId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value
+                      setWsShiftTypeId(nextId)
+                      const picked = shiftTypes.find((s) => s.id === nextId)
+                      if (picked?.defaultHolidayTypeId && !wsHolidayTypeId) {
+                        setWsHolidayTypeId(picked.defaultHolidayTypeId)
+                      }
+                    }}
                     MenuProps={darkMenuProps}
                   >
                     {shiftTypes.map((st) => (
@@ -1790,7 +1867,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                 )
               })()}
 
-              <FormGrid $cols={3} style={{ marginTop: 12 }}>
+              <FormGrid $cols={4} style={{ marginTop: 12 }}>
                 <TextField
                   label="Thời gian hiệu lực (Start)"
                   type="date"
@@ -1809,6 +1886,18 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                   InputLabelProps={{ shrink: true }}
                   sx={darkInputSx}
                 />
+                <FormControl size="small" fullWidth sx={darkInputSx}>
+                  <InputLabel>Trạng thái</InputLabel>
+                  <Select
+                    value={saStatus}
+                    label="Trạng thái"
+                    onChange={(e) => setSaStatus(e.target.value as 'Active' | 'Inactive')}
+                    MenuProps={darkMenuProps}
+                  >
+                    <MenuItem value="Active">Active (Hiệu lực)</MenuItem>
+                    <MenuItem value="Inactive">Inactive (Tạm ngưng)</MenuItem>
+                  </Select>
+                </FormControl>
                 <TextField
                   label="Ghi chú (tùy chọn)"
                   size="small"
@@ -1847,28 +1936,39 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                   const st = sa.shiftTypeId ? shiftTypes.find((x) => x.id === sa.shiftTypeId) : undefined
                   const ws = sa.workShiftId ? workShifts.find((x) => x.id === sa.workShiftId) : undefined
                   const ht = sa.holidayTypeId ? holidayTypes.find((x) => x.id === sa.holidayTypeId) : undefined
-                  const userLabels = sa.userIds.map(
+                  const userLabels = (sa.userIds || []).map(
                     (uid, idx) => effectiveUsers.find((u) => u.id === uid)?.name || sa.userNames?.[idx] || uid
                   )
-                  const isActiveNow = todayStr >= sa.startDate && todayStr <= sa.endDate
-                  const isExpired = todayStr > sa.endDate
+                  const isInactive = sa.status === 'Inactive'
+                  const isActiveNow = !isInactive && todayStr >= sa.startDate && todayStr <= sa.endDate
+                  const isExpired = !isInactive && todayStr > sa.endDate
 
                   return (
-                    <ItemRow key={sa.id} $accent={isActiveNow ? '#10b981' : isExpired ? '#64748b' : '#f59e0b'}>
+                    <ItemRow key={sa.id} $accent={isInactive ? '#ef4444' : isActiveNow ? '#10b981' : isExpired ? '#64748b' : '#f59e0b'}>
                       <div style={{ flex: 1 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <Chip
                             size="small"
-                            label={isActiveNow ? 'Đang hiệu lực' : isExpired ? 'Hết hiệu lực' : 'Sắp có hiệu lực'}
+                            label={
+                              isInactive
+                                ? 'Inactive'
+                                : isActiveNow
+                                ? 'Đang hiệu lực'
+                                : isExpired
+                                ? 'Hết hiệu lực'
+                                : 'Sắp có hiệu lực'
+                            }
                             sx={{
                               height: 21,
                               fontWeight: 700,
-                              bgcolor: isActiveNow
+                              bgcolor: isInactive
+                                ? 'rgba(239,68,68,0.2)'
+                                : isActiveNow
                                 ? 'rgba(16,185,129,0.2)'
                                 : isExpired
                                 ? 'rgba(100,116,139,0.25)'
                                 : 'rgba(245,158,11,0.2)',
-                              color: isActiveNow ? '#6ee7b7' : isExpired ? '#94a3b8' : '#fde68a',
+                              color: isInactive ? '#fca5a5' : isActiveNow ? '#6ee7b7' : isExpired ? '#94a3b8' : '#fde68a',
                             }}
                           />
                           {sa.isFlexible ? (
@@ -1916,6 +2016,7 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                               setSaWorkShiftId(sa.workShiftId || '')
                               setSaStartDate(sa.startDate)
                               setSaEndDate(sa.endDate)
+                              setSaStatus(sa.status || 'Active')
                               setSaNote(sa.note || '')
                             }}
                             sx={{ color: '#38bdf8' }}
@@ -2404,6 +2505,120 @@ export default function ShiftManagementDialog({ users = [] }: Props) {
                 </div>
               </div>
             )}
+          </>
+        )}
+
+        {/* ================= TAB 5: CHẤM CÔNG (ATTENDANCE LOG) ================= */}
+        {activeTab === 5 && (
+          <>
+            <PanelCard>
+              <SectionTitle>
+                <span>Nhật ký Chấm công (Attendance — Chuẩn Frappe HRMS)</span>
+              </SectionTitle>
+              <FormGrid $cols={3}>
+                <FormControl size="small" fullWidth sx={darkInputSx}>
+                  <InputLabel>Lọc nhân viên</InputLabel>
+                  <Select
+                    value={attFilterUserId}
+                    label="Lọc nhân viên"
+                    onChange={(e) => setAttFilterUserId(e.target.value)}
+                    MenuProps={darkMenuProps}
+                  >
+                    <MenuItem value="ALL">Tất cả nhân viên</MenuItem>
+                    {effectiveUsers.map((u) => (
+                      <MenuItem key={u.id} value={u.id}>
+                        {u.name}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <TextField
+                  label="Lọc theo ngày"
+                  type="date"
+                  size="small"
+                  value={attFilterDate}
+                  onChange={(e) => setAttFilterDate(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                  sx={darkInputSx}
+                />
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  {attFilterDate && (
+                    <Button
+                      size="small"
+                      onClick={() => setAttFilterDate('')}
+                      sx={{ color: '#94a3b8', textTransform: 'none' }}
+                    >
+                      Xóa lọc ngày
+                    </Button>
+                  )}
+                </div>
+              </FormGrid>
+            </PanelCard>
+
+            <PanelCard>
+              {(() => {
+                const filteredAtt = (attendanceRecords || [])
+                  .filter((r) => (attFilterUserId === 'ALL' ? true : r.userId === attFilterUserId))
+                  .filter((r) => (attFilterDate ? r.date === attFilterDate : true))
+                  .slice()
+                  .sort((a, b) => (b.checkInTimestamp || 0) - (a.checkInTimestamp || 0))
+
+                if (filteredAtt.length === 0) {
+                  return (
+                    <Alert severity="info" sx={{ bgcolor: 'rgba(56,189,248,0.1)', color: '#bae6fd' }}>
+                      Chưa có bản ghi chấm công nào phù hợp bộ lọc.
+                    </Alert>
+                  )
+                }
+
+                return filteredAtt.map((rec) => {
+                  const isLate = rec.lateEntry || rec.status === 'Late'
+                  return (
+                    <ItemRow key={rec.id} $accent={isLate ? '#f59e0b' : '#10b981'}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: 14, color: '#f8fafc' }}>{rec.userName}</strong>
+                          <Chip
+                            size="small"
+                            label={formatDisplayDate(rec.date)}
+                            sx={{ height: 21, bgcolor: 'rgba(56,189,248,0.16)', color: '#38bdf8', fontWeight: 700 }}
+                          />
+                          <Chip
+                            size="small"
+                            label={rec.shiftName || 'Ca làm'}
+                            sx={{ height: 21, bgcolor: 'rgba(168,85,247,0.18)', color: '#d8b4fe', fontWeight: 600 }}
+                          />
+                          <Chip
+                            size="small"
+                            label={isLate ? 'Đi muộn (Late)' : 'Đúng giờ (Present)'}
+                            sx={{
+                              height: 21,
+                              bgcolor: isLate ? 'rgba(245,158,11,0.2)' : 'rgba(16,185,129,0.2)',
+                              color: isLate ? '#fde68a' : '#6ee7b7',
+                              fontWeight: 700,
+                            }}
+                          />
+                          {rec.earlyExit && (
+                            <Chip
+                              size="small"
+                              label="Về sớm (Early Exit)"
+                              sx={{ height: 21, bgcolor: 'rgba(244,63,94,0.2)', color: '#fda4af', fontWeight: 700 }}
+                            />
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 5, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                          <span>Check-in: <strong style={{ color: '#6ee7b7' }}>{rec.checkInTime}</strong></span>
+                          <span>Check-out: <strong style={{ color: rec.checkOutTime ? '#fbbf24' : '#64748b' }}>{rec.checkOutTime || 'Chưa check-out'}</strong></span>
+                          {typeof rec.workingHours === 'number' && (
+                            <span>Tổng giờ làm: <strong style={{ color: '#38bdf8' }}>{rec.workingHours}h</strong></span>
+                          )}
+                        </div>
+                      </div>
+                    </ItemRow>
+                  )
+                })
+              })()}
+            </PanelCard>
           </>
         )}
       </ContentWrapper>

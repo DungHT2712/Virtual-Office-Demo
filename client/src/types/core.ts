@@ -26,9 +26,16 @@ export interface WorkspaceUser {
   username: string
   password?: string
   email?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
   /** @foreignKey -> CompanyDepartment.id */
   departmentId?: string
   role?: string
+  userType?: 'System User' | 'Employee'
+  designation?: string
+  /** @foreignKey -> WorkspaceUser.id */
+  reportsTo?: string
+  phone?: string
   status?: 'active' | 'disabled'
 }
 
@@ -112,17 +119,68 @@ export interface WorkspaceTask {
   /** @foreignKey -> WorkspaceProject.id */
   projectId?: string
   projectName?: string
+  /** @foreignKey -> WorkspaceIssue.id */
+  issueId?: string
+  /** @foreignKey -> WorkspaceTask.id */
+  parentTaskId?: string
   /** @foreignKey -> WorkspaceCompany.id */
   companyId?: string
   /** @foreignKey -> WorkspaceUser.id */
   assigneeId?: string
   assigneeName?: string
-  status: 'Open' | 'Working' | 'Pending Review' | 'Completed' | 'Cancelled'
+  status: 'Open' | 'Working' | 'Pending Review' | 'Overdue' | 'Completed' | 'Cancelled'
   priority?: 'Low' | 'Medium' | 'High' | 'Urgent'
   dueDate?: string
   progress?: number
   description?: string
 }
+
+export interface WorkspaceIssue {
+  /** @primaryKey */
+  id: string
+  title: string
+  code?: string
+  /** @foreignKey -> WorkspaceProject.id */
+  projectId?: string
+  projectName?: string
+  /** @foreignKey -> WorkspaceTask.id */
+  taskId?: string
+  taskTitle?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  /** @foreignKey -> WorkspaceUser.id */
+  reporterId?: string
+  reporterName?: string
+  /** @foreignKey -> WorkspaceUser.id */
+  assigneeId?: string
+  assigneeName?: string
+  status: 'Open' | 'Replied' | 'On Hold' | 'Resolved' | 'Closed'
+  priority?: 'Low' | 'Medium' | 'High' | 'Urgent'
+  issueType?: 'Bug' | 'Feature Request' | 'Support' | 'Infrastructure' | 'Other'
+  openingDate?: string
+  resolutionDate?: string
+  resolutionDetails?: string
+  description?: string
+}
+
+export const DEFAULT_ISSUES: WorkspaceIssue[] = [
+  {
+    id: 'issue_default_1',
+    title: 'Kiểm tra đồng bộ dữ liệu nhân sự giữa Core và HRMS',
+    code: 'ISS-001',
+    projectId: 'proj_default_1',
+    projectName: 'Triển khai Văn phòng ảo SkyOffice',
+    taskId: 'task_default_2',
+    taskTitle: 'Tích hợp hệ thống quản trị Core & Projects Frappe',
+    reporterName: 'Admin',
+    assigneeName: 'Admin',
+    status: 'Open',
+    priority: 'High',
+    issueType: 'Bug',
+    openingDate: new Date().toISOString().split('T')[0],
+    description: 'Đảm bảo các liên kết phòng ban, ca làm và dự án đồng nhất theo chuẩn Frappe.',
+  },
+]
 
 export const DEFAULT_PROJECTS: WorkspaceProject[] = [
   {
@@ -319,6 +377,10 @@ export interface ShiftType {
   name: string
   startTime: string // HH:mm
   endTime: string // HH:mm
+  lateEntryGraceMinutes?: number
+  earlyExitGraceMinutes?: number
+  /** @foreignKey -> HolidayType.id */
+  defaultHolidayTypeId?: string
   color?: string
   description?: string
   createdAt?: number
@@ -330,6 +392,10 @@ export interface HolidayType {
   name: string
   dates: string[] // YYYY-MM-DD[]
   isDefaultVietnamHolidays: boolean
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  fromDate?: string
+  toDate?: string
   description?: string
   createdAt?: number
 }
@@ -355,6 +421,8 @@ export interface ShiftAssignment {
   userNames?: string[]
   /** @foreignKey -> WorkShift.id */
   workShiftId?: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
   isFlexible: boolean
   /** @foreignKey -> ShiftType.id */
   shiftTypeId?: string
@@ -363,6 +431,7 @@ export interface ShiftAssignment {
   workingDays: number[]
   startDate: string // YYYY-MM-DD
   endDate: string // YYYY-MM-DD
+  status?: 'Active' | 'Inactive'
   note?: string
   createdAt?: number
 }
@@ -386,6 +455,10 @@ export interface AttendanceRecord {
   checkInTimestamp: number
   checkOutTime?: string // HH:mm:ss
   checkOutTimestamp?: number
+  status?: 'Present' | 'Late' | 'Half Day' | 'Absent' | 'Work From Home'
+  lateEntry?: boolean
+  earlyExit?: boolean
+  workingHours?: number
 }
 
 export function formatCreationDateTime(date: Date = new Date()): string {

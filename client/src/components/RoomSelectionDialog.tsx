@@ -14,12 +14,14 @@ import CorporateFareIcon from '@mui/icons-material/CorporateFare'
 import FaceIcon from '@mui/icons-material/Face'
 import EditIcon from '@mui/icons-material/Edit'
 import NotificationsIcon from '@mui/icons-material/Notifications'
+import StorageIcon from '@mui/icons-material/Storage'
 import Badge from '@mui/material/Badge'
 
 import { CustomRoomTable } from './CustomRoomTable'
 import { CreateRoomForm } from './CreateRoomForm'
 import ManageCharacterDialog from './ManageCharacterDialog'
 import NotificationDialog from './NotificationDialog'
+import DatabaseExplorerDialog from './DatabaseExplorerDialog'
 import { useAppSelector } from '../hooks'
 import { useUnreadNotificationCount } from '../hooks'
 
@@ -235,6 +237,7 @@ export default function RoomSelectionDialog() {
   const [showCreateRoomForm, setShowCreateRoomForm] = useState(false)
   const [showCharacterDialog, setShowCharacterDialog] = useState(false)
   const [showNotificationDialog, setShowNotificationDialog] = useState(false)
+  const [showDatabaseDialog, setShowDatabaseDialog] = useState(false)
   const [showSnackbar, setShowSnackbar] = useState(false)
 
   const lobbyJoined = useAppSelector((state) => state.room.lobbyJoined)
@@ -417,6 +420,43 @@ export default function RoomSelectionDialog() {
                   </p>
                 </ActionCard>
               </CardGrid>
+
+              <div
+                style={{
+                  marginTop: 18,
+                  paddingTop: 14,
+                  borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                  Truy cập trực tiếp toàn bộ dữ liệu dự án (bao gồm dữ liệu ẩn, phòng con & cache)
+                </span>
+                <Button
+                  variant="outlined"
+                  startIcon={<StorageIcon />}
+                  onClick={() => setShowDatabaseDialog(true)}
+                  sx={{
+                    color: '#34d399',
+                    borderColor: 'rgba(16, 185, 129, 0.45)',
+                    background: 'rgba(16, 185, 129, 0.08)',
+                    textTransform: 'none',
+                    fontWeight: 700,
+                    borderRadius: '10px',
+                    px: 2,
+                    '&:hover': {
+                      background: 'rgba(16, 185, 129, 0.18)',
+                      borderColor: '#34d399',
+                    },
+                  }}
+                >
+                  Connect to Database
+                </Button>
+              </div>
             </>
           )}
         </Wrapper>
@@ -433,6 +473,18 @@ export default function RoomSelectionDialog() {
         open={showNotificationDialog}
         onClose={() => setShowNotificationDialog(false)}
         onUnreadCountChange={setUnreadCount}
+      />
+
+      <DatabaseExplorerDialog
+        open={showDatabaseDialog}
+        onClose={() => setShowDatabaseDialog(false)}
+        currentUserId={currentUser.userId}
+        onDataChanged={() => {
+          window.dispatchEvent(new CustomEvent('skyoffice_shared_workspaces_updated'))
+          window.dispatchEvent(
+            new CustomEvent('skyoffice_unread_count_updated', { detail: { refresh: true } })
+          )
+        }}
       />
     </>
   )

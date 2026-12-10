@@ -70,7 +70,7 @@ export function getAllCompanies(): WorkspaceCompany[] {
     }
     const data = fs.readFileSync(STORAGE_FILE, 'utf-8')
     const list = JSON.parse(data)
-    if (!Array.isArray(list) || list.length === 0) {
+    if (!Array.isArray(list)) {
       flushCompaniesCache([...DEFAULT_COMPANIES])
       return companiesCache!
     }
@@ -123,4 +123,18 @@ export function removeCompany(id: string): boolean {
     console.error('Error removing company:', err)
     return false
   }
+}
+
+export function clearAllCompanies(): boolean {
+  try {
+    flushCompaniesCache([])
+    return true
+  } catch (err) {
+    console.error('Error clearing companies:', err)
+    return false
+  }
+}
+
+export function getCompanyStorageFilePath(): string {
+  return STORAGE_FILE
 }

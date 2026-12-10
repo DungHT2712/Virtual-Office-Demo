@@ -6,6 +6,7 @@ import ProjectSidebar from './ProjectSidebar'
 import DocumentSidebar from './DocumentSidebar'
 import UtilitySidebar from './UtilitySidebar'
 import ShiftSidebar from './ShiftSidebar'
+import ErrorBoundary from './shared/ErrorBoundary'
 import { WorkspaceCompany, WorkspaceUser, WorkspaceProject, DEFAULT_COMPANY, DEFAULT_PROJECTS } from '../types/core'
 
 const LeftSidebarContainer = styled.div`
@@ -48,11 +49,21 @@ export default function LeftSidebar() {
 
   return (
     <LeftSidebarContainer id="left-sidebar-container" data-pointer-events="none">
-      <CoreSidebar onCompanyChange={setCompany} onUsersChange={setUsers} />
-      <ProjectSidebar company={company} users={users} onProjectsChange={setProjects} />
-      <DocumentSidebar projects={projects} users={users} />
-      <UtilitySidebar users={users} />
-      <ShiftSidebar users={users} />
+      <ErrorBoundary name="Core" compact>
+        <CoreSidebar onCompanyChange={setCompany} onUsersChange={setUsers} />
+      </ErrorBoundary>
+      <ErrorBoundary name="Project & Issue" compact>
+        <ProjectSidebar company={company} users={users} onProjectsChange={setProjects} />
+      </ErrorBoundary>
+      <ErrorBoundary name="Document" compact>
+        <DocumentSidebar projects={projects} users={users} />
+      </ErrorBoundary>
+      <ErrorBoundary name="Utility" compact>
+        <UtilitySidebar users={users} />
+      </ErrorBoundary>
+      <ErrorBoundary name="HRMS" compact>
+        <ShiftSidebar users={users} />
+      </ErrorBoundary>
     </LeftSidebarContainer>
   )
 }

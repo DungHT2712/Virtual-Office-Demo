@@ -170,8 +170,10 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
     }
 
     fetchCoreData()
+    window.addEventListener('skyoffice_core_refresh', fetchCoreData)
     return () => {
       isMounted = false
+      window.removeEventListener('skyoffice_core_refresh', fetchCoreData)
     }
   }, [roomId, currentUserId, currentUserName])
 
@@ -276,7 +278,7 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
                     <ModuleTextBlock>
                       <span className="module-title">Company</span>
                       <span className="module-sub">
-                        {company.departments.length} phòng ban • {company.name}
+                        {(company?.departments || []).length} phòng ban • {company?.name || 'Company'}
                       </span>
                     </ModuleTextBlock>
                   </ModuleLeft>

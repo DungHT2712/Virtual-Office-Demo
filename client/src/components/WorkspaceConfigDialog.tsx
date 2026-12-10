@@ -400,6 +400,7 @@ export default function WorkspaceConfigDialog({
           JSON.stringify(payload)
         )
         window.dispatchEvent(new Event('skyoffice_shared_workspaces_updated'))
+        window.dispatchEvent(new CustomEvent('skyoffice_core_refresh'))
         setTimeout(() => setSuccessMsg(''), 4000)
       } else {
         setErrorMsg(data.message || 'Không thể lưu thiết lập Workspace')

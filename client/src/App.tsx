@@ -15,6 +15,7 @@ import LeftSidebar from './components/LeftSidebar'
 import MobileVirtualJoystick from './components/MobileVirtualJoystick'
 import DesignWorkspaceDialog from './components/DesignWorkspaceDialog'
 import AttendanceCheckInButton from './components/AttendanceCheckInButton'
+import ErrorBoundary from './components/shared/ErrorBoundary'
 
 const Backdrop = styled.div`
   position: fixed;
@@ -78,19 +79,27 @@ function App() {
   }
 
   return (
-    <Backdrop>
-      {ui}
-      <DesignWorkspaceDialog />
-      {/* Render WorkspaceUserInfo, AttendanceCheckInButton and HelperButtonGroup if user is logged in and no dialogs are opened. */}
-      {loggedIn && !computerDialogOpen && !whiteboardDialogOpen && (
-        <>
-          <WorkspaceUserInfo />
-          <AttendanceCheckInButton />
-          <LeftSidebar />
-          <HelperButtonGroup />
-        </>
-      )}
-    </Backdrop>
+    <ErrorBoundary name="Virtual Office">
+      <Backdrop>
+        <ErrorBoundary name="Giao diện chính">{ui}</ErrorBoundary>
+        <ErrorBoundary name="Thiết kế không gian">
+          <DesignWorkspaceDialog />
+        </ErrorBoundary>
+        {/* Render WorkspaceUserInfo, AttendanceCheckInButton and HelperButtonGroup if user is logged in and no dialogs are opened. */}
+        {loggedIn && !computerDialogOpen && !whiteboardDialogOpen && (
+          <>
+            <ErrorBoundary name="Thông tin Workspace" compact>
+              <WorkspaceUserInfo />
+            </ErrorBoundary>
+            <ErrorBoundary name="Chấm công" compact>
+              <AttendanceCheckInButton />
+            </ErrorBoundary>
+            <LeftSidebar />
+            <HelperButtonGroup />
+          </>
+        )}
+      </Backdrop>
+    </ErrorBoundary>
   )
 }
 
