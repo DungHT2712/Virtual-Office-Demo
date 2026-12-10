@@ -3,9 +3,20 @@ import styled from 'styled-components'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
+import Alert from '@mui/material/Alert'
+import Dialog from '@mui/material/Dialog'
+import DialogTitle from '@mui/material/DialogTitle'
+import DialogContent from '@mui/material/DialogContent'
+import DialogActions from '@mui/material/DialogActions'
+import InputAdornment from '@mui/material/InputAdornment'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import FaceIcon from '@mui/icons-material/Face'
+import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
+import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import LockResetIcon from '@mui/icons-material/LockReset'
+import Visibility from '@mui/icons-material/Visibility'
+import VisibilityOff from '@mui/icons-material/VisibilityOff'
 
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { Navigation } from 'swiper'
@@ -18,7 +29,12 @@ import Lucy from '../images/login/Lucy_login.png'
 import Nancy from '../images/login/Nancy_login.png'
 
 import { useAppSelector, useAppDispatch } from '../hooks'
-import { setPlayerName, setAvatar, setAvatarCustomization } from '../stores/UserStore'
+import {
+  setPlayerName,
+  setAvatar,
+  setAvatarCustomization,
+  setAccountSession,
+} from '../stores/UserStore'
 import { OutfitType } from '../../../types/IOfficeState'
 import { renderAvatarPreviewCanvas } from '../utils/AvatarCustomizer'
 
@@ -42,7 +58,7 @@ const DialogWrapper = styled.div`
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 780px;
+  max-width: 840px;
   color: #f1f5f9;
 `
 
@@ -50,7 +66,7 @@ const Header = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 
   .back-btn {
     color: #94a3b8;
@@ -74,8 +90,12 @@ const Header = styled.div`
 const ContentGrid = styled.div`
   display: grid;
   grid-template-columns: 200px 1fr;
-  gap: 32px;
+  gap: 28px;
   align-items: start;
+
+  @media (max-width: 720px) {
+    grid-template-columns: 1fr;
+  }
 `
 
 const AvatarColumn = styled.div`
@@ -119,16 +139,26 @@ const AvatarColumn = styled.div`
 const ControlsColumn = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
+`
+
+const AccountGrid = styled.div`
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+
+  @media (max-width: 600px) {
+    grid-template-columns: 1fr;
+  }
 `
 
 const Section = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 
   label {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     color: #94a3b8;
     text-transform: uppercase;
@@ -170,7 +200,7 @@ const ColorPickerInput = styled.input`
 
 const OutfitTypeRow = styled.div`
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 `
 
@@ -194,10 +224,24 @@ const Bottom = styled.div`
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 `
+
+const inputSx = {
+  '& .MuiOutlinedInput-root': {
+    color: '#ffffff',
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    borderRadius: '8px',
+    fontSize: '13.5px',
+    '& fieldset': { borderColor: 'rgba(255, 255, 255, 0.15)' },
+    '&:hover fieldset': { borderColor: '#38bdf8' },
+    '&.Mui-focused fieldset': { borderColor: '#38bdf8' },
+  },
+  '& .MuiInputLabel-root': { color: '#94a3b8', fontSize: '13px' },
+  '& .MuiInputLabel-root.Mui-focused': { color: '#38bdf8' },
+}
 
 interface ManageCharacterDialogProps {
   onBack: () => void
@@ -216,13 +260,29 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
   if ((initialOutfit as any) === 'suit') initialOutfit = 'worker'
   if ((initialOutfit as any) === 'dress') initialOutfit = 'casual'
 
-  const [name, setName] = useState<string>(currentUser.playerName || 'Guest')
+  const [fullName, setFullName] = useState<string>(currentUser.fullName || '')
+  const [username, setUsername] = useState<string>(currentUser.username || currentUser.playerName || 'Guest')
+  const [phone, setPhone] = useState<string>(currentUser.phone || '')
   const [avatarIndex, setAvatarIndex] = useState<number>(initialAvatarIndex)
   const [skinColor, setSkinColor] = useState<string>(currentUser.skinColor || '#f5cfa0')
   const [hairColor, setHairColor] = useState<string>(currentUser.hairColor || '#4a3728')
   const [outfitType, setOutfitType] = useState<OutfitType>(initialOutfit)
   const [outfitColor, setOutfitColor] = useState<string>(currentUser.outfitColor || '#3b82f6')
+
+  const [saving, setSaving] = useState(false)
   const [savedSuccess, setSavedSuccess] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+  const [copiedUid, setCopiedUid] = useState(false)
+
+  // Change Password Popup state
+  const [openPwDialog, setOpenPwDialog] = useState(false)
+  const [oldPassword, setOldPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
+  const [pwSaving, setPwSaving] = useState(false)
+  const [pwError, setPwError] = useState('')
+  const [pwSuccess, setPwSuccess] = useState('')
 
   const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([])
 
@@ -248,26 +308,119 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
     })
   }, [avatarIndex, skinColor, hairColor, outfitType, outfitColor])
 
-  const handleSave = () => {
-    const finalName = name.trim() || 'Guest'
+  const handleCopyUid = () => {
+    if (!currentUser.userId) return
+    navigator.clipboard?.writeText(currentUser.userId).catch(() => null)
+    setCopiedUid(true)
+    setTimeout(() => setCopiedUid(false), 1800)
+  }
+
+  const handleSave = async () => {
+    setErrorMsg('')
+    const cleanUsername = username.trim()
+    const cleanFullName = fullName.trim()
+    const cleanPhone = phone.trim()
+
+    if (!cleanUsername) {
+      setErrorMsg('Username không được để trống.')
+      return
+    }
+    if (currentUser.accountAuthenticated && (!cleanFullName || !cleanPhone)) {
+      setErrorMsg('Full name và Phone không được để trống.')
+      return
+    }
+
     const finalAvatar = avatars[avatarIndex].name
 
-    dispatch(setPlayerName(finalName))
-    dispatch(setAvatar(finalAvatar))
-    dispatch(
-      setAvatarCustomization({
-        skinColor,
-        hairColor,
-        outfitType,
-        outfitColor,
-      })
-    )
+    if (currentUser.accountAuthenticated && currentUser.userId) {
+      setSaving(true)
+      try {
+        const res = await fetch(`/api/auth/account/${encodeURIComponent(currentUser.userId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fullName: cleanFullName,
+            username: cleanUsername,
+            phone: cleanPhone,
+            avatar: finalAvatar,
+            skinColor,
+            hairColor,
+            outfitType,
+            outfitColor,
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data.success || !data.account) {
+          setErrorMsg(data.message || 'Không thể cập nhật thông tin tài khoản.')
+          return
+        }
+        dispatch(setAccountSession(data.account))
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Lỗi kết nối khi lưu tài khoản')
+        return
+      } finally {
+        setSaving(false)
+      }
+    } else {
+      dispatch(setPlayerName(cleanUsername))
+      dispatch(setAvatar(finalAvatar))
+      dispatch(
+        setAvatarCustomization({
+          skinColor,
+          hairColor,
+          outfitType,
+          outfitColor,
+        })
+      )
+    }
 
     setSavedSuccess(true)
     setTimeout(() => {
       setSavedSuccess(false)
       onBack()
     }, 600)
+  }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setPwError('')
+    setPwSuccess('')
+    if (!oldPassword || !newPassword) {
+      setPwError('Vui lòng nhập đầy đủ mật khẩu cũ và mật khẩu mới.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('Xác nhận mật khẩu mới không khớp.')
+      return
+    }
+    setPwSaving(true)
+    try {
+      const res = await fetch(
+        `/api/auth/account/${encodeURIComponent(currentUser.userId)}/change-password`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ oldPassword, newPassword }),
+        }
+      )
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setPwError(data.message || 'Không thể đổi mật khẩu.')
+        return
+      }
+      setPwSuccess('Đổi mật khẩu thành công!')
+      setOldPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setTimeout(() => {
+        setOpenPwDialog(false)
+        setPwSuccess('')
+      }, 900)
+    } catch (err: any) {
+      setPwError(err?.message || 'Lỗi kết nối khi đổi mật khẩu')
+    } finally {
+      setPwSaving(false)
+    }
   }
 
   return (
@@ -277,15 +430,32 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
           <ArrowBackIcon />
         </IconButton>
         <h2>
-          <FaceIcon /> Quản Lý Nhân Vật (Manage Character)
+          <ManageAccountsIcon /> Manage Account
         </h2>
         <div style={{ width: 40 }} />
       </Header>
 
+      {errorMsg && (
+        <Alert
+          severity="error"
+          onClose={() => setErrorMsg('')}
+          sx={{
+            mb: 2,
+            backgroundColor: 'rgba(239, 68, 68, 0.14)',
+            color: '#fca5a5',
+            border: '1px solid rgba(239, 68, 68, 0.35)',
+          }}
+        >
+          {errorMsg}
+        </Alert>
+      )}
+
       <ContentGrid>
-        {/* Cột Trái: Avatar Swiper & Live Preview */}
+        {/* Cột Trái: Avatar Swiper & Live Preview (Change Skin) */}
         <AvatarColumn>
-          <div style={{ fontSize: '13px', color: '#94a3b8' }}>Xem trước nhân vật:</div>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase' }}>
+            Change Skin
+          </div>
           <Swiper
             modules={[Navigation]}
             navigation
@@ -309,22 +479,81 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
           <div className="avatar-label">
             Model: {avatars[avatarIndex].label}
           </div>
+          {currentUser.accountAuthenticated && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<LockResetIcon />}
+              onClick={() => {
+                setPwError('')
+                setPwSuccess('')
+                setOldPassword('')
+                setNewPassword('')
+                setConfirmPassword('')
+                setOpenPwDialog(true)
+              }}
+              sx={{
+                mt: 0.5,
+                color: '#fbbf24',
+                borderColor: 'rgba(245, 158, 11, 0.45)',
+                textTransform: 'none',
+                fontWeight: 700,
+                fontSize: '12px',
+                width: '100%',
+                '&:hover': { background: 'rgba(245, 158, 11, 0.12)', borderColor: '#fbbf24' },
+              }}
+            >
+              Change Password
+            </Button>
+          )}
         </AvatarColumn>
 
-        {/* Cột Phải: Các tùy chọn màu sắc & trang phục */}
+        {/* Cột Phải: Thông tin tài khoản & Change Skin */}
         <ControlsColumn>
-          <Section>
-            <label>Tên hiển thị trong Workspace</label>
+          <AccountGrid>
             <TextField
+              label="UID"
               size="small"
-              value={name}
-              placeholder="Nhập tên nhân vật..."
-              onChange={(e) => setName(e.target.value)}
-              sx={{
-                '& .MuiInputBase-root': { color: '#ffffff', background: 'rgba(0,0,0,0.2)' },
+              value={currentUser.userId || ''}
+              InputProps={{
+                readOnly: true,
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Tooltip title={copiedUid ? 'Đã sao chép!' : 'Sao chép UID'}>
+                      <IconButton size="small" onClick={handleCopyUid} sx={{ color: copiedUid ? '#34d399' : '#38bdf8' }}>
+                        <ContentCopyIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </Tooltip>
+                  </InputAdornment>
+                ),
               }}
+              sx={inputSx}
             />
-          </Section>
+            <TextField
+              label="Username (Hiển thị trong Workspace)"
+              size="small"
+              value={username}
+              placeholder="Nhập username..."
+              onChange={(e) => setUsername(e.target.value)}
+              sx={inputSx}
+            />
+            <TextField
+              label="Full name"
+              size="small"
+              value={fullName}
+              placeholder="Nhập họ và tên..."
+              onChange={(e) => setFullName(e.target.value)}
+              sx={inputSx}
+            />
+            <TextField
+              label="Phone"
+              size="small"
+              value={phone}
+              placeholder="Nhập số điện thoại..."
+              onChange={(e) => setPhone(e.target.value)}
+              sx={inputSx}
+            />
+          </AccountGrid>
 
           {/* Màu da */}
           <Section>
@@ -348,7 +577,7 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
 
           {/* Màu tóc */}
           <Section>
-            <label>Màu Tóc (Hair Color - Đổi Cả Bộ Tóc)</label>
+            <label>Màu Tóc (Hair Color)</label>
             <ColorGrid>
               {HAIR_PRESETS.map((color) => (
                 <ColorCircle
@@ -368,7 +597,7 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
 
           {/* Kiểu trang phục */}
           <Section>
-            <label>Kiểu Trang Phục</label>
+            <label>Kiểu Trang Phục (Outfit)</label>
             <OutfitTypeRow>
               {OUTFIT_TYPES.map((ot) => (
                 <OutfitTypeButton
@@ -412,6 +641,7 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
           variant="contained"
           startIcon={<CheckCircleIcon />}
           onClick={handleSave}
+          disabled={saving}
           sx={{
             background: savedSuccess ? '#16a34a' : '#0284c7',
             color: '#ffffff',
@@ -420,9 +650,92 @@ export default function ManageCharacterDialog({ onBack }: ManageCharacterDialogP
             '&:hover': { background: '#0369a1' },
           }}
         >
-          {savedSuccess ? 'Đã Lưu Thiết Lập!' : 'Lưu Thiết Lập Nhân Vật'}
+          {saving ? 'Đang lưu...' : savedSuccess ? 'Đã Lưu Thiết Lập!' : 'Lưu Thiết Lập Tài Khoản'}
         </Button>
       </Bottom>
+
+      {/* Popup Change Password */}
+      <Dialog
+        open={openPwDialog}
+        onClose={() => setOpenPwDialog(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{
+          sx: {
+            background: '#0f172a',
+            color: '#f8fafc',
+            borderRadius: '14px',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
+          },
+        }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, fontSize: 16, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <LockResetIcon sx={{ color: '#fbbf24' }} /> Change Password
+        </DialogTitle>
+        <form onSubmit={handleChangePassword}>
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.8, pt: 1 }}>
+            {pwError && (
+              <Alert severity="error" sx={{ background: 'rgba(239,68,68,0.15)', color: '#fca5a5' }}>
+                {pwError}
+              </Alert>
+            )}
+            {pwSuccess && (
+              <Alert severity="success" sx={{ background: 'rgba(16,185,129,0.15)', color: '#6ee7b7' }}>
+                {pwSuccess}
+              </Alert>
+            )}
+            <TextField
+              label="Mật khẩu cũ (Old Password) *"
+              type={showPw ? 'text' : 'password'}
+              size="small"
+              fullWidth
+              value={oldPassword}
+              onChange={(e) => setOldPassword(e.target.value)}
+              sx={inputSx}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton size="small" onClick={() => setShowPw(!showPw)} sx={{ color: '#94a3b8' }}>
+                      {showPw ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <TextField
+              label="Mật khẩu mới (New Password) *"
+              type={showPw ? 'text' : 'password'}
+              size="small"
+              fullWidth
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              sx={inputSx}
+            />
+            <TextField
+              label="Xác nhận mật khẩu mới *"
+              type={showPw ? 'text' : 'password'}
+              size="small"
+              fullWidth
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              sx={inputSx}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setOpenPwDialog(false)} sx={{ color: '#94a3b8', textTransform: 'none' }}>
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={pwSaving}
+              sx={{ bgcolor: '#f59e0b', color: '#0f172a', fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: '#fbbf24' } }}
+            >
+              {pwSaving ? 'Đang cập nhật...' : 'Xác nhận đổi mật khẩu'}
+            </Button>
+          </DialogActions>
+        </form>
+      </Dialog>
     </DialogWrapper>
   )
 }

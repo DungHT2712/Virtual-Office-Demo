@@ -2,6 +2,7 @@ import fs from 'fs'
 import http from 'http'
 import express from 'express'
 import cors from 'cors'
+import bcrypt from 'bcrypt'
 import { Server, LobbyRoom, matchMaker } from 'colyseus'
 import { monitor } from '@colyseus/monitor'
 import { RoomType } from '../types/Rooms'
@@ -73,6 +74,15 @@ import {
   removeNotificationsForWorkspace,
   removeNotificationsForWorkspaceAndUser,
 } from './data/notificationStorage'
+import {
+  createAccount,
+  findAccountByPhone,
+  findAccountByUid,
+  generateUniqueUid,
+  normalizePhone,
+  sanitizeAccount,
+  updateAccount,
+} from './data/accountStorage'
 
 import { SkyOffice } from './rooms/SkyOffice'
 
@@ -81,6 +91,186 @@ const app = express()
 
 app.use(cors())
 app.use(express.json())
+
+// ==========================================
+// ACCOUNT AUTHENTICATION & PROFILE APIs
+// ==========================================
+
+app.post('/api/auth/signup', async (req, res) => {
+  try {
+    const { fullName, username, phone, password } = req.body || {}
+    const cleanFullName = String(fullName || '').trim()
+    const cleanUsername = String(username || '').trim()
+    const cleanPhone = normalizePhone(phone)
+    const rawPassword = String(password || '')
+
+    if (!cleanFullName || !cleanUsername || !cleanPhone || !rawPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ Full name, Username, Phone và Password.',
+      })
+    }
+
+    if (rawPassword.length < 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu phải có ít nhất 4 ký tự.',
+      })
+    }
+
+    const existingPhone = findAccountByPhone(cleanPhone)
+    if (existingPhone) {
+      return res.status(409).json({
+        success: false,
+        message: 'Số điện thoại (Phone) này đã được đăng ký. Vui lòng dùng số khác hoặc đăng nhập.',
+      })
+    }
+
+    const passwordHash = await bcrypt.hash(rawPassword, 10)
+    const account = createAccount({
+      uid: generateUniqueUid(),
+      fullName: cleanFullName,
+      username: cleanUsername,
+      phone: cleanPhone,
+      passwordHash,
+      avatar: 'adam',
+      skinColor: '#f5cfa0',
+      hairColor: '#4a3728',
+      outfitType: 'casual',
+      outfitColor: '#3b82f6',
+      createdAt: Date.now(),
+    })
+
+    return res.json({ success: true, account: sanitizeAccount(account) })
+  } catch (err: any) {
+    console.error('Signup error:', err)
+    return res.status(500).json({ success: false, message: err?.message || 'Lỗi đăng ký tài khoản' })
+  }
+})
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { phone, password } = req.body || {}
+    const cleanPhone = normalizePhone(phone)
+    const rawPassword = String(password || '')
+
+    if (!cleanPhone || !rawPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập Phone và Password.',
+      })
+    }
+
+    const account = findAccountByPhone(cleanPhone)
+    if (!account) {
+      return res.status(401).json({
+        success: false,
+        message: 'Số điện thoại hoặc mật khẩu không chính xác.',
+      })
+    }
+
+    const valid = await bcrypt.compare(rawPassword, account.passwordHash)
+    if (!valid) {
+      return res.status(401).json({
+        success: false,
+        message: 'Số điện thoại hoặc mật khẩu không chính xác.',
+      })
+    }
+
+    return res.json({ success: true, account: sanitizeAccount(account) })
+  } catch (err: any) {
+    console.error('Login error:', err)
+    return res.status(500).json({ success: false, message: err?.message || 'Lỗi đăng nhập' })
+  }
+})
+
+app.get('/api/auth/account/:uid', (req, res) => {
+  const account = findAccountByUid(req.params.uid)
+  if (!account) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản' })
+  }
+  return res.json({ success: true, account: sanitizeAccount(account) })
+})
+
+app.put('/api/auth/account/:uid', (req, res) => {
+  const { uid } = req.params
+  const existing = findAccountByUid(uid)
+  if (!existing) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản' })
+  }
+
+  const { fullName, username, phone, avatar, skinColor, hairColor, outfitType, outfitColor } = req.body || {}
+  const nextFullName = fullName !== undefined ? String(fullName).trim() : existing.fullName
+  const nextUsername = username !== undefined ? String(username).trim() : existing.username
+  const nextPhone = phone !== undefined ? normalizePhone(phone) : existing.phone
+
+  if (!nextFullName || !nextUsername || !nextPhone) {
+    return res.status(400).json({
+      success: false,
+      message: 'Full name, Username và Phone không được để trống.',
+    })
+  }
+
+  const dupPhone = findAccountByPhone(nextPhone)
+  if (dupPhone && dupPhone.uid !== uid) {
+    return res.status(409).json({
+      success: false,
+      message: 'Số điện thoại (Phone) này đã thuộc về tài khoản khác.',
+    })
+  }
+
+  const updated = updateAccount(uid, {
+    fullName: nextFullName,
+    username: nextUsername,
+    phone: nextPhone,
+    avatar: avatar || existing.avatar,
+    skinColor: skinColor || existing.skinColor,
+    hairColor: hairColor || existing.hairColor,
+    outfitType: outfitType === 'worker' ? 'worker' : outfitType === 'casual' ? 'casual' : existing.outfitType,
+    outfitColor: outfitColor || existing.outfitColor,
+  })
+
+  return res.json({ success: true, account: updated ? sanitizeAccount(updated) : null })
+})
+
+app.post('/api/auth/account/:uid/change-password', async (req, res) => {
+  try {
+    const { uid } = req.params
+    const { oldPassword, newPassword } = req.body || {}
+    const existing = findAccountByUid(uid)
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản' })
+    }
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập đầy đủ mật khẩu cũ và mật khẩu mới.',
+      })
+    }
+
+    if (String(newPassword).length < 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mật khẩu mới phải có ít nhất 4 ký tự.',
+      })
+    }
+
+    const match = await bcrypt.compare(String(oldPassword), existing.passwordHash)
+    if (!match) {
+      return res.status(401).json({
+        success: false,
+        message: 'Mật khẩu cũ không chính xác.',
+      })
+    }
+
+    const passwordHash = await bcrypt.hash(String(newPassword), 10)
+    updateAccount(uid, { passwordHash })
+    return res.json({ success: true, message: 'Đổi mật khẩu thành công!' })
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err?.message || 'Lỗi đổi mật khẩu' })
+  }
+})
 
 // Helper to sanitize workspace data for API responses (hide password hash)
 function sanitizeWorkspace(ws: any) {
@@ -275,21 +465,7 @@ app.post('/api/workspaces', async (req, res) => {
       targetCompany = parentWs.company
     }
 
-    const defaultCompany = targetCompany || company || {
-      id: companyId || 'comp_voc',
-      name: companyName || 'Virtual Office Co.',
-      abbr: (companyName || 'VOC').substring(0, 4).toUpperCase(),
-      domain: 'office.local',
-      currency: 'VND',
-      country: 'Việt Nam',
-      departments: [
-        { id: 'dept_bod', name: 'Ban Giám Đốc', head: 'CEO' },
-        { id: 'dept_tech', name: 'Kỹ Thuật & Công Nghệ', head: 'CTO' },
-        { id: 'dept_sales', name: 'Kinh Doanh & Tiếp Thị', head: 'Head of Sales' },
-        { id: 'dept_hr', name: 'Nhân Sự & Hành Chính', head: 'HR Lead' },
-        { id: 'dept_fin', name: 'Tài Chính & Kế Toán', head: 'Chief Accountant' },
-      ],
-    }
+    const defaultCompany = targetCompany || company || undefined
 
     // Kế thừa thông tin từ Workspace cha nếu là Workspace con
     const inheritedProjects = isChild && parentWs?.projects && parentWs.projects.length > 0
@@ -311,23 +487,7 @@ app.post('/api/workspaces', async (req, res) => {
     const cleanPassword = password && String(password).trim() ? String(password).trim() : null
     const hasPassword = !!cleanPassword
 
-    const defaultUsers =
-      Array.isArray(users) && users.length > 0
-        ? users
-        : ownerName
-        ? [
-            {
-              id: ownerId || 'usr_owner',
-              name: ownerName,
-              username: ownerName.toLowerCase().replace(/\s+/g, ''),
-              password: '',
-              email: `${ownerName.toLowerCase().replace(/\s+/g, '')}@office.local`,
-              role: 'Workspace Owner',
-              departmentId: departmentId || 'dept_bod',
-              status: 'active' as const,
-            },
-          ]
-        : []
+    const defaultUsers = Array.isArray(users) && users.length > 0 ? users : []
 
     // Tạo phòng Colyseus thực tế trên Game Server
     const roomListing = await matchMaker.createRoom(RoomType.CUSTOM, {
@@ -341,8 +501,8 @@ app.post('/api/workspaces', async (req, res) => {
       ownerName: ownerName || '',
       shareMode: shareMode || 'free',
       sharedUsers: ownerId ? [ownerId] : [],
-      companyId: companyId || defaultCompany.id || 'comp_voc',
-      companyName: companyName || defaultCompany.name,
+      companyId: companyId || defaultCompany?.id || '',
+      companyName: companyName || defaultCompany?.name || '',
       departmentId: departmentId || '',
       departmentName: departmentName || '',
       requireLogin: !!requireLogin,
@@ -372,8 +532,8 @@ app.post('/api/workspaces', async (req, res) => {
       ownerName: ownerName || '',
       shareMode: shareMode || 'free',
       sharedUsers: ownerId ? [ownerId] : [],
-      companyId: companyId || defaultCompany.id || 'comp_voc',
-      companyName: companyName || defaultCompany.name,
+      companyId: companyId || defaultCompany?.id || '',
+      companyName: companyName || defaultCompany?.name || '',
       departmentId: departmentId || '',
       departmentName: departmentName || '',
       requireLogin: !!requireLogin,
@@ -903,38 +1063,20 @@ app.get('/api/workspaces/:id/core', (req, res) => {
     return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
   }
 
-  const defaultCompany = {
-    name: ws.name || 'My Company',
-    abbr: (ws.name || 'MC').substring(0, 4).toUpperCase(),
+  const emptyCompany = {
+    id: ws.companyId || '',
+    name: ws.companyName || '',
+    abbr: '',
     domain: '',
     currency: 'VND',
     country: 'Việt Nam',
-    departments: [
-      { id: 'dept_bod', name: 'Ban Giám Đốc', head: 'CEO' },
-      { id: 'dept_tech', name: 'Kỹ Thuật & Công Nghệ', head: '' },
-      { id: 'dept_sales', name: 'Kinh Doanh & Marketing', head: '' },
-      { id: 'dept_hr', name: 'Nhân Sự & Hành Chính', head: '' },
-      { id: 'dept_fin', name: 'Tài Chính & Kế Toán', head: '' },
-    ],
+    departments: [],
   }
-
-  const defaultUsers = ws.ownerName ? [
-    {
-      id: ws.ownerId || 'usr_owner',
-      name: ws.ownerName,
-      username: ws.ownerName.toLowerCase().replace(/\s+/g, ''),
-      password: '',
-      email: `${ws.ownerName.toLowerCase().replace(/\s+/g, '')}@office.local`,
-      role: 'Workspace Owner',
-      departmentId: 'dept_bod',
-      status: 'active',
-    }
-  ] : []
 
   res.json({
     success: true,
-    company: ws.company || defaultCompany,
-    users: ws.users || defaultUsers,
+    company: ws.company || emptyCompany,
+    users: ws.users || [],
   })
 })
 

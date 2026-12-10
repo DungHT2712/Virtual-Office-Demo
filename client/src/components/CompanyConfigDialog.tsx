@@ -107,8 +107,8 @@ export default function CompanyConfigDialog({
   onSave,
 }: Props) {
   const [activeTab, setActiveTab] = useState(0)
-  const [companies, setCompanies] = useState<WorkspaceCompany[]>(DEFAULT_COMPANIES)
-  const [selectedCompId, setSelectedCompId] = useState<string>(company.id || 'comp_voc')
+  const [companies, setCompanies] = useState<WorkspaceCompany[]>([])
+  const [selectedCompId, setSelectedCompId] = useState<string>(company.id || '')
 
   // Edit company fields
   const [name, setName] = useState(company.name || '')
@@ -142,7 +142,7 @@ export default function CompanyConfigDialog({
       const res = await fetch('/api/companies')
       if (res.ok) {
         const data = await res.json()
-        if (data.success && Array.isArray(data.companies) && data.companies.length > 0) {
+        if (data.success && Array.isArray(data.companies)) {
           setCompanies(data.companies)
           localStorage.setItem('skyoffice_companies', JSON.stringify(data.companies))
         }
@@ -176,7 +176,7 @@ export default function CompanyConfigDialog({
 
   useEffect(() => {
     if (isParent === false) {
-      setSelectedCompId(company.id || 'comp_voc')
+      setSelectedCompId(company.id || '')
     }
   }, [isParent, company])
 
@@ -246,11 +246,7 @@ export default function CompanyConfigDialog({
       domain: newCompDomain.trim() || 'office.local',
       currency: newCompCurrency.trim() || 'VND',
       country: newCompCountry.trim() || 'Việt Nam',
-      departments: [
-        { id: 'dept_bod', name: 'Ban Giám Đốc', head: 'CEO' },
-        { id: 'dept_tech', name: 'Kỹ Thuật & Công Nghệ', head: 'CTO' },
-        { id: 'dept_sales', name: 'Kinh Doanh & Tiếp Thị', head: 'Head of Sales' },
-      ],
+      departments: [],
       createdAt: Date.now(),
     }
 
@@ -396,9 +392,15 @@ export default function CompanyConfigDialog({
 
   // Trong Workspace con, chỉ hiển thị duy nhất công ty của workspace con đó
   const displayedCompanies = isParent === false
-    ? companies.filter((c) => c.id === company.id || c.name === company.name)
+    ? companies.filter((c) => (company.id && c.id === company.id) || (company.name && c.name === company.name))
     : companies
-  const finalCompanies = displayedCompanies.length > 0 ? displayedCompanies : [company]
+  const hasAssignedCompany = Boolean(company.id?.trim() || company.name?.trim())
+  const finalCompanies =
+    displayedCompanies.length > 0
+      ? displayedCompanies
+      : isParent === false && hasAssignedCompany
+      ? [company]
+      : []
 
   const textFieldStyles = {
     '& .MuiOutlinedInput-root': {
@@ -503,9 +505,17 @@ export default function CompanyConfigDialog({
               )}
             </div>
 
-            {finalCompanies.map((c) => {
-              const isCurrentForWorkspace = company.id === c.id || company.name === c.name
-              const isSelectedToEdit = selectedCompId === c.id
+            {finalCompanies.length === 0 ? (
+              <Alert severity="info" sx={{ background: 'rgba(30, 41, 59, 0.7)', color: '#cbd5e1', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                Chưa có công ty nào trong hệ thống. Hãy nhấn <strong>Tạo Công Ty Mới</strong> để khởi tạo công ty đầu tiên.
+              </Alert>
+            ) : (
+              finalCompanies.map((c) => {
+                const isCurrentForWorkspace =
+                  Boolean(c.id || c.name) &&
+                  ((Boolean(company.id) && company.id === c.id) ||
+                    (Boolean(company.name) && company.name === c.name))
+                const isSelectedToEdit = Boolean(selectedCompId) && selectedCompId === c.id
 
               return (
                 <CompanyCard key={c.id || c.name} $selected={isSelectedToEdit}>
@@ -580,7 +590,8 @@ export default function CompanyConfigDialog({
                   </div>
                 </CompanyCard>
               )
-            })}
+            })
+            )}
           </div>
         )}
 

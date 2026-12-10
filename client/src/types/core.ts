@@ -49,48 +49,25 @@ export interface CompanyWorkspaceConfig {
   requireLogin: boolean
 }
 
-export const DEFAULT_COMPANIES: WorkspaceCompany[] = [
-  {
-    id: 'comp_voc',
-    name: 'Virtual Office Co.',
-    abbr: 'VOC',
-    domain: 'office.local',
-    currency: 'VND',
-    country: 'Việt Nam',
-    departments: [
-      { id: 'dept_bod', name: 'Ban Giám Đốc', head: 'CEO' },
-      { id: 'dept_tech', name: 'Kỹ Thuật & Công Nghệ', head: 'CTO' },
-      { id: 'dept_sales', name: 'Kinh Doanh & Tiếp Thị', head: 'Head of Sales' },
-      { id: 'dept_hr', name: 'Nhân Sự & Hành Chính', head: 'HR Lead' },
-      { id: 'dept_fin', name: 'Tài Chính & Kế Toán', head: 'Chief Accountant' },
-    ],
-    createdAt: 1700000000000,
-  },
-  {
-    id: 'comp_frappe',
-    name: 'Frappe Enterprise',
-    abbr: 'FRAPPE',
-    domain: 'frappe.io',
-    currency: 'USD',
-    country: 'Global',
-    departments: [
-      { id: 'dept_fr_core', name: 'Core Engineering', head: 'Lead Architect' },
-      { id: 'dept_fr_support', name: 'Customer Success', head: 'Support Lead' },
-      { id: 'dept_fr_ops', name: 'Operations & HR', head: 'COO' },
-    ],
-    createdAt: 1700000000000,
-  },
-]
+export const DEFAULT_COMPANIES: WorkspaceCompany[] = []
 
 export const DEFAULT_WORKSPACE_CONFIG: CompanyWorkspaceConfig = {
-  companyId: 'comp_voc',
-  companyName: 'Virtual Office Co.',
-  departmentId: 'dept_tech',
-  departmentName: 'Kỹ Thuật & Công Nghệ',
+  companyId: '',
+  companyName: '',
+  departmentId: '',
+  departmentName: '',
   requireLogin: false,
 }
 
-export const DEFAULT_COMPANY: WorkspaceCompany = DEFAULT_COMPANIES[0]
+export const DEFAULT_COMPANY: WorkspaceCompany = {
+  id: '',
+  name: '',
+  abbr: '',
+  domain: '',
+  currency: 'VND',
+  country: 'Việt Nam',
+  departments: [],
+}
 
 export interface WorkspaceProject {
   /** @primaryKey */

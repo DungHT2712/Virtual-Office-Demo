@@ -1,0 +1,15 @@
+[
+  {
+    "uid": "usr_IDEQYR",
+    "fullName": "abc",
+    "username": "abc",
+    "phone": "0111111111",
+    "passwordHash": "$2b$10$sTG1UxbEiOZNxVYpIkU3ie6Vwqd2J/uhhxp2RvFQdusGyagkcdvma",
+    "avatar": "adam",
+    "skinColor": "#f5cfa0",
+    "hairColor": "#4a3728",
+    "outfitType": "casual",
+    "outfitColor": "#3b82f6",
+    "createdAt": 1796908663873
+  }
+]

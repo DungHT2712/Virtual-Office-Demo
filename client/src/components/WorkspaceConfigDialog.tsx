@@ -253,11 +253,11 @@ export default function WorkspaceConfigDialog({
   const [isCurrentParent, setIsCurrentParent] = useState<boolean>(isParent !== false)
 
   // Danh sách công ty có sẵn trong hệ thống (mỗi công ty có Company ID riêng)
-  const [companiesList, setCompaniesList] = useState<WorkspaceCompany[]>(DEFAULT_COMPANIES)
+  const [companiesList, setCompaniesList] = useState<WorkspaceCompany[]>([])
 
   // 1. State cấu hình Workspace hiện tại
-  const [selectedCompanyId, setSelectedCompanyId] = useState(company.id || 'comp_voc')
-  const [selectedCompany, setSelectedCompany] = useState(company.name || 'Virtual Office Co.')
+  const [selectedCompanyId, setSelectedCompanyId] = useState(company.id || '')
+  const [selectedCompany, setSelectedCompany] = useState(company.name || '')
   const [selectedDepartmentId, setSelectedDepartmentId] = useState('')
   const [requireLogin, setRequireLogin] = useState(false)
   const [savingCurrent, setSavingCurrent] = useState(false)
@@ -268,8 +268,8 @@ export default function WorkspaceConfigDialog({
   const [newWsSize, setNewWsSize] = useState<WorkspaceSizeType>('MEDIUM')
   const [newWsPassword, setNewWsPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
-  const [newWsCompanyId, setNewWsCompanyId] = useState(company.id || 'comp_voc')
-  const [newWsCompany, setNewWsCompany] = useState(company.name || 'Virtual Office Co.')
+  const [newWsCompanyId, setNewWsCompanyId] = useState(company.id || '')
+  const [newWsCompany, setNewWsCompany] = useState(company.name || '')
   const [newWsDepartmentId, setNewWsDepartmentId] = useState('')
   const [newWsRequireLogin, setNewWsRequireLogin] = useState(true)
   const [creatingNew, setCreatingNew] = useState(false)
@@ -290,7 +290,7 @@ export default function WorkspaceConfigDialog({
       const res = await fetch('/api/companies')
       if (res.ok) {
         const data = await res.json()
-        if (data.success && Array.isArray(data.companies) && data.companies.length > 0) {
+        if (data.success && Array.isArray(data.companies)) {
           setCompaniesList(data.companies)
         }
       }

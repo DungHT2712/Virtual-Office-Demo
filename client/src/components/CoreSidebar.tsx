@@ -68,10 +68,7 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
     } catch (e) {
       console.error(e)
     }
-    return {
-      ...DEFAULT_COMPANY,
-      name: roomName || DEFAULT_COMPANY.name,
-    }
+    return { ...DEFAULT_COMPANY }
   })
 
   const [users, setUsers] = useState<WorkspaceUser[]>(() => {
@@ -81,17 +78,7 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
     } catch (e) {
       console.error(e)
     }
-    return [
-      {
-        id: currentUserId,
-        name: currentUserName,
-        username: currentUserName.toLowerCase().replace(/\s+/g, ''),
-        password: '',
-        role: 'Workspace Owner',
-        departmentId: 'dept_bod',
-        status: 'active',
-      },
-    ]
+    return []
   })
 
   // Dialog visibility
@@ -108,10 +95,7 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
     } catch (e) {
       console.error(e)
     }
-    return {
-      ...DEFAULT_WORKSPACE_CONFIG,
-      companyName: roomName || DEFAULT_WORKSPACE_CONFIG.companyName,
-    }
+    return { ...DEFAULT_WORKSPACE_CONFIG }
   })
 
   // Fetch từ server khi roomId thay đổi
@@ -133,14 +117,12 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
         if (res.ok) {
           const data = await res.json()
           if (data.success && isMounted) {
-            if (data.company) {
-              setCompany(data.company)
-              localStorage.setItem(`skyoffice_core_company_${roomId}`, JSON.stringify(data.company))
-            }
-            if (data.users && data.users.length > 0) {
-              setUsers(data.users)
-              localStorage.setItem(`skyoffice_core_users_${roomId}`, JSON.stringify(data.users))
-            }
+            const nextComp = data.company || { ...DEFAULT_COMPANY }
+            setCompany(nextComp)
+            localStorage.setItem(`skyoffice_core_company_${roomId}`, JSON.stringify(nextComp))
+            const nextUsers = Array.isArray(data.users) ? data.users : []
+            setUsers(nextUsers)
+            localStorage.setItem(`skyoffice_core_users_${roomId}`, JSON.stringify(nextUsers))
           }
         }
 
@@ -154,9 +136,10 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
               setIsParent(ws.isParent !== false)
             }
             const cfg: CompanyWorkspaceConfig = {
-              companyName: ws.companyName || company.name || 'Virtual Office Co.',
-              departmentId: ws.departmentId || 'dept_tech',
-              departmentName: ws.departmentName || 'Kỹ Thuật & Công Nghệ',
+              companyId: ws.companyId || '',
+              companyName: ws.companyName || '',
+              departmentId: ws.departmentId || '',
+              departmentName: ws.departmentName || '',
               requireLogin: !!ws.requireLogin,
             }
             setWorkspaceConfig(cfg)
@@ -278,7 +261,7 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
                     <ModuleTextBlock>
                       <span className="module-title">Company</span>
                       <span className="module-sub">
-                        {(company?.departments || []).length} phòng ban • {company?.name || 'Company'}
+                        {(company?.departments || []).length} phòng ban • {company?.name || 'Chưa thiết lập'}
                       </span>
                     </ModuleTextBlock>
                   </ModuleLeft>
@@ -330,9 +313,11 @@ export default function CoreSidebar({ onCompanyChange, onUsersChange }: Props) {
                         />
                       </div>
                       <span className="module-sub">
-                        {workspaceConfig.departmentName
-                          ? `${workspaceConfig.companyName} • ${workspaceConfig.departmentName}`
-                          : workspaceConfig.companyName}
+                        {workspaceConfig.companyName
+                          ? workspaceConfig.departmentName
+                            ? `${workspaceConfig.companyName} • ${workspaceConfig.departmentName}`
+                            : workspaceConfig.companyName
+                          : 'Chưa gắn công ty'}
                         {' • '}
                         {workspaceConfig.requireLogin ? 'Cần đăng nhập' : 'Tự do'}
                       </span>

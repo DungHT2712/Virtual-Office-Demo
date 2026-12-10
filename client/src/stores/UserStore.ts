@@ -68,14 +68,42 @@ export function getOrGenerateUserId(): string {
   return uid
 }
 
-const storedUserId = getOrGenerateUserId()
+export interface AccountProfile {
+  uid: string
+  fullName: string
+  username: string
+  phone: string
+  avatar?: string
+  skinColor?: string
+  hairColor?: string
+  outfitType?: OutfitType
+  outfitColor?: string
+}
+
+function getStoredAccountProfile(): AccountProfile | null {
+  try {
+    const raw = localStorage.getItem('skyoffice_account_profile')
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (parsed && parsed.uid && parsed.phone) return parsed
+  } catch {
+    // ignore
+  }
+  return null
+}
+
+const storedAccount = getStoredAccountProfile()
+const storedUserId = storedAccount?.uid || getOrGenerateUserId()
+if (storedAccount?.uid) {
+  localStorage.setItem('skyoffice_user_id', storedAccount.uid)
+}
 
 // Đọc thông tin đã lưu trữ trước đó từ localStorage (Persistent Character Profile)
-const storedName = localStorage.getItem('skyoffice_player_name') || 'Guest'
-const storedAvatar = localStorage.getItem('skyoffice_avatar') || 'adam'
-const storedSkin = localStorage.getItem('skyoffice_skin_color') || '#f5cfa0'
-const storedHair = localStorage.getItem('skyoffice_hair_color') || '#4a3728'
-let rawOutfit = localStorage.getItem('skyoffice_outfit_type') || 'casual'
+const storedName = storedAccount?.username || localStorage.getItem('skyoffice_player_name') || 'Guest'
+const storedAvatar = storedAccount?.avatar || localStorage.getItem('skyoffice_avatar') || 'adam'
+const storedSkin = storedAccount?.skinColor || localStorage.getItem('skyoffice_skin_color') || '#f5cfa0'
+const storedHair = storedAccount?.hairColor || localStorage.getItem('skyoffice_hair_color') || '#4a3728'
+let rawOutfit = storedAccount?.outfitType || localStorage.getItem('skyoffice_outfit_type') || 'casual'
 if (rawOutfit === 'suit') rawOutfit = 'worker'
 if (rawOutfit === 'dress') rawOutfit = 'casual'
 const storedOutfitType: OutfitType = rawOutfit === 'worker' ? 'worker' : 'casual'
@@ -91,6 +119,10 @@ export const userSlice = createSlice({
   initialState: {
     backgroundMode: getInitialBackgroundMode(),
     userId: storedUserId,
+    accountAuthenticated: Boolean(storedAccount),
+    fullName: storedAccount?.fullName || '',
+    username: storedAccount?.username || '',
+    phone: storedAccount?.phone || '',
     sessionId: '',
     videoConnected: false,
     loggedIn: false,
@@ -249,6 +281,36 @@ export const userSlice = createSlice({
         game.myPlayer.setPlayerStatus(fallback.color, fallback.name)
       }
     },
+    setAccountSession: (state, action: PayloadAction<AccountProfile>) => {
+      const acc = action.payload
+      state.accountAuthenticated = true
+      state.userId = acc.uid
+      state.fullName = acc.fullName
+      state.username = acc.username
+      state.phone = acc.phone
+      state.playerName = acc.username
+      if (acc.avatar) state.avatar = acc.avatar
+      if (acc.skinColor) state.skinColor = acc.skinColor
+      if (acc.hairColor) state.hairColor = acc.hairColor
+      if (acc.outfitType) state.outfitType = acc.outfitType
+      if (acc.outfitColor) state.outfitColor = acc.outfitColor
+
+      localStorage.setItem('skyoffice_account_profile', JSON.stringify(acc))
+      localStorage.setItem('skyoffice_user_id', acc.uid)
+      localStorage.setItem('skyoffice_player_name', acc.username)
+      if (acc.avatar) localStorage.setItem('skyoffice_avatar', acc.avatar)
+      if (acc.skinColor) localStorage.setItem('skyoffice_skin_color', acc.skinColor)
+      if (acc.hairColor) localStorage.setItem('skyoffice_hair_color', acc.hairColor)
+      if (acc.outfitType) localStorage.setItem('skyoffice_outfit_type', acc.outfitType)
+      if (acc.outfitColor) localStorage.setItem('skyoffice_outfit_color', acc.outfitColor)
+    },
+    logoutAccount: (state) => {
+      state.accountAuthenticated = false
+      state.fullName = ''
+      state.username = ''
+      state.phone = ''
+      localStorage.removeItem('skyoffice_account_profile')
+    },
   },
 })
 
@@ -272,6 +334,8 @@ export const {
   updateStatus,
   deleteStatus,
   resetToDefaultStatuses,
+  setAccountSession,
+  logoutAccount,
 } = userSlice.actions
 
 export default userSlice.reducer

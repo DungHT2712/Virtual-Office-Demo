@@ -15,15 +15,21 @@ import FaceIcon from '@mui/icons-material/Face'
 import EditIcon from '@mui/icons-material/Edit'
 import NotificationsIcon from '@mui/icons-material/Notifications'
 import StorageIcon from '@mui/icons-material/Storage'
+import LogoutIcon from '@mui/icons-material/Logout'
+import LoginIcon from '@mui/icons-material/Login'
+import CloseIcon from '@mui/icons-material/Close'
 import Badge from '@mui/material/Badge'
+import Dialog from '@mui/material/Dialog'
+import DialogContent from '@mui/material/DialogContent'
 
 import { CustomRoomTable } from './CustomRoomTable'
 import { CreateRoomForm } from './CreateRoomForm'
 import ManageCharacterDialog from './ManageCharacterDialog'
 import NotificationDialog from './NotificationDialog'
 import DatabaseExplorerDialog from './DatabaseExplorerDialog'
-import { useAppSelector } from '../hooks'
-import { useUnreadNotificationCount } from '../hooks'
+import AuthPortal from './AuthPortal'
+import { useAppDispatch, useAppSelector, useUnreadNotificationCount } from '../hooks'
+import { logoutAccount } from '../stores/UserStore'
 
 const Backdrop = styled.div`
   position: absolute;
@@ -233,11 +239,13 @@ const ProgressBar = styled(LinearProgress)`
 `
 
 export default function RoomSelectionDialog() {
+  const dispatch = useAppDispatch()
   const [showCustomRoom, setShowCustomRoom] = useState(false)
   const [showCreateRoomForm, setShowCreateRoomForm] = useState(false)
   const [showCharacterDialog, setShowCharacterDialog] = useState(false)
   const [showNotificationDialog, setShowNotificationDialog] = useState(false)
   const [showDatabaseDialog, setShowDatabaseDialog] = useState(false)
+  const [showAuthDialog, setShowAuthDialog] = useState(false)
   const [showSnackbar, setShowSnackbar] = useState(false)
 
   const lobbyJoined = useAppSelector((state) => state.room.lobbyJoined)
@@ -342,14 +350,15 @@ export default function RoomSelectionDialog() {
                           boxShadow: `0 0 5px ${currentUser.currentStatus?.color || '#107c41'}`,
                         }}
                       />
-                      {currentUser.playerName || 'Guest'}
+                      {currentUser.username || currentUser.playerName || 'Guest'}
                     </div>
                     <div className="model">
+                      {currentUser.fullName ? `${currentUser.fullName} • ` : ''}
                       Nhân vật: <strong>{currentUser.avatar?.toUpperCase() || 'ADAM'}</strong> ({currentUser.outfitType || 'casual'})
                     </div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <Tooltip title="Xem Thông Báo & Yêu Cầu">
                     <Button
                       size="small"
@@ -389,8 +398,49 @@ export default function RoomSelectionDialog() {
                       fontWeight: 600,
                     }}
                   >
-                    Chỉnh Sửa Ngoại Hình
+                    Manage Account
                   </Button>
+                  {currentUser.accountAuthenticated ? (
+                    <Tooltip title="Đăng xuất tài khoản">
+                      <IconButton
+                        size="small"
+                        onClick={() => {
+                          setShowCustomRoom(false)
+                          setShowCreateRoomForm(false)
+                          setShowCharacterDialog(false)
+                          dispatch(logoutAccount())
+                        }}
+                        sx={{
+                          color: '#94a3b8',
+                          border: '1px solid rgba(255, 255, 255, 0.14)',
+                          borderRadius: '8px',
+                          '&:hover': { color: '#f87171', borderColor: 'rgba(248, 113, 113, 0.5)', background: 'rgba(248, 113, 113, 0.1)' },
+                        }}
+                      >
+                        <LogoutIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  ) : (
+                    <Tooltip title="Đăng nhập / Đăng ký tài khoản">
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<LoginIcon sx={{ fontSize: 16 }} />}
+                        onClick={() => setShowAuthDialog(true)}
+                        sx={{
+                          bgcolor: '#0284c7',
+                          color: '#ffffff',
+                          textTransform: 'none',
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          borderRadius: '8px',
+                          '&:hover': { bgcolor: '#0369a1' },
+                        }}
+                      >
+                        Login
+                      </Button>
+                    </Tooltip>
+                  )}
                 </div>
               </ProfileBanner>
 
@@ -486,6 +536,35 @@ export default function RoomSelectionDialog() {
           )
         }}
       />
+
+      <Dialog
+        open={showAuthDialog}
+        onClose={() => setShowAuthDialog(false)}
+        maxWidth={false}
+        PaperProps={{
+          sx: {
+            width: '92vw',
+            maxWidth: '500px',
+            maxHeight: '90vh',
+            background: 'linear-gradient(145deg, rgba(30, 41, 59, 0.98), rgba(15, 23, 42, 0.98))',
+            borderRadius: '20px',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: '0 24px 50px rgba(0, 0, 0, 0.7)',
+            color: '#f8fafc',
+          },
+        }}
+      >
+        <DialogContent sx={{ p: '28px 32px', position: 'relative', overflowY: 'auto' }}>
+          <IconButton
+            size="small"
+            onClick={() => setShowAuthDialog(false)}
+            sx={{ position: 'absolute', top: 12, right: 12, color: '#94a3b8', '&:hover': { color: '#fff' } }}
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
+          <AuthPortal onSuccess={() => setShowAuthDialog(false)} />
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
