@@ -35,6 +35,51 @@
         "status": "active"
       }
     ],
-    "createdAt": 1796911722897
+    "createdAt": 1796982344838
+  },
+  {
+    "id": "vezVQjpTV",
+    "name": "abc",
+    "description": "abc",
+    "password": null,
+    "hasPassword": false,
+    "sizeType": "SMALL",
+    "width": 20,
+    "height": 20,
+    "ownerId": "usr_IDEQYR",
+    "ownerName": "abc",
+    "shareMode": "free",
+    "sharedUsers": [
+      "usr_IDEQYR"
+    ],
+    "companyId": "",
+    "companyName": "",
+    "departmentId": "",
+    "departmentName": "",
+    "requireLogin": false,
+    "isParent": true,
+    "parentWorkspaceId": null,
+    "createdAt": 1796982344844,
+    "leaveTypes": [
+      {
+        "id": "lt_1796981814348_reyb",
+        "name": "Nghỉ không lương",
+        "code": "NKL",
+        "isPaid": false,
+        "color": "#fb923c",
+        "description": "",
+        "createdAt": 1796981814348
+      },
+      {
+        "id": "lt_1796981835247_4s17",
+        "name": "Nghỉ có lương",
+        "code": "NCL",
+        "isPaid": true,
+        "maxDaysPerYear": 12,
+        "color": "#fb923c",
+        "description": "",
+        "createdAt": 1796981835247
+      }
+    ]
   }
 ]

@@ -40,6 +40,7 @@ import {
 } from '../stores/WorkspaceStore'
 import { setMeetingData } from '../stores/MeetingStore'
 import { setShiftData, clearShiftData } from '../stores/ShiftStore'
+import { setLeaveData } from '../stores/LeaveStore'
 
 export default class Network {
   private client: Client
@@ -527,6 +528,11 @@ export default class Network {
     // Shift & attendance data updated notification
     this.room.onMessage('SHIFT_DATA_UPDATED', (data) => {
       store.dispatch(setShiftData(data))
+    })
+
+    // Leave management data updated notification
+    this.room.onMessage('LEAVE_DATA_UPDATED', (data) => {
+      store.dispatch(setLeaveData(data))
     })
   }
 

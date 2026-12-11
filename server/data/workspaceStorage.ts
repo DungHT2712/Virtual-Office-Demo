@@ -268,6 +268,67 @@ export interface AttendanceRecord {
   workingHours?: number
 }
 
+export interface LeaveType {
+  /** @primaryKey */
+  id: string
+  name: string
+  code?: string
+  isPaid: boolean
+  color?: string
+  description?: string
+  createdAt?: number
+}
+
+export type LeavePeriodUnit = 'week' | 'month' | 'quarter' | 'year'
+
+export interface LeaveAllocation {
+  /** @primaryKey */
+  id: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  companyName?: string
+  /** @foreignKey -> Department.id */
+  departmentId?: string
+  departmentName?: string
+  /** @foreignKey -> LeaveType.id */
+  leaveTypeId: string
+  leaveTypeName?: string
+  totalDays: number
+  periodUnit: LeavePeriodUnit
+  allowCarryForward: boolean
+  allowEncashment: boolean
+  fromDate: string
+  toDate: string
+  note?: string
+  createdAt?: number
+}
+
+export interface LeaveApplication {
+  /** @primaryKey */
+  id: string
+  /** @foreignKey -> WorkspaceUser.id */
+  userId: string
+  userName: string
+  /** @foreignKey -> WorkspaceCompany.id */
+  companyId?: string
+  /** @foreignKey -> Department.id */
+  departmentId?: string
+  departmentName?: string
+  /** @foreignKey -> LeaveType.id */
+  leaveTypeId: string
+  leaveTypeName?: string
+  fromDate: string
+  toDate: string
+  totalDays: number
+  reason: string
+  status: 'Pending' | 'Approved' | 'Rejected'
+  approverId?: string
+  approverName?: string
+  approvalNote?: string
+  approvedAt?: number
+  createdAt?: number
+}
+
 export interface StoredRoomLayout {
   id: string
   roomType: string
@@ -337,6 +398,9 @@ export interface StoredWorkspace {
   workShifts?: WorkShift[]
   shiftAssignments?: ShiftAssignment[]
   attendanceRecords?: AttendanceRecord[]
+  leaveTypes?: LeaveType[]
+  leaveAllocations?: LeaveAllocation[]
+  leaveApplications?: LeaveApplication[]
   chatHistory?: StoredChatMessage[]
 }
 

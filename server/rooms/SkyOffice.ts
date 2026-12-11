@@ -561,6 +561,11 @@ export class SkyOffice extends Room<OfficeState> {
           shiftAssignments: storedWs.shiftAssignments || [],
           attendanceRecords: storedWs.attendanceRecords || [],
         })
+        client.send('LEAVE_DATA_UPDATED', {
+          leaveTypes: storedWs.leaveTypes || [],
+          leaveAllocations: storedWs.leaveAllocations || [],
+          leaveApplications: storedWs.leaveApplications || [],
+        })
       }
     } catch (e) {
       console.error('Error sending meeting/shift data onJoin:', e)

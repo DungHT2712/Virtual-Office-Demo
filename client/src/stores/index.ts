@@ -8,6 +8,7 @@ import roomReducer from './RoomStore'
 import workspaceReducer from './WorkspaceStore'
 import meetingReducer from './MeetingStore'
 import shiftReducer from './ShiftStore'
+import leaveReducer from './LeaveStore'
 
 enableMapSet()
 
@@ -21,6 +22,7 @@ const store = configureStore({
     workspace: workspaceReducer,
     meeting: meetingReducer,
     shift: shiftReducer,
+    leave: leaveReducer,
   },
   // Temporary disable serialize check for redux as we store MediaStream in ComputerStore.
   // https://stackoverflow.com/a/63244831

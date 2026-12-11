@@ -23,6 +23,9 @@ import {
   WorkShift,
   ShiftAssignment,
   AttendanceRecord,
+  LeaveType,
+  LeaveAllocation,
+  LeaveApplication,
 } from './data/workspaceStorage'
 import {
   getAllCompanies,
@@ -2540,6 +2543,310 @@ app.post('/api/workspaces/:id/attendance/check-out', (req, res) => {
   res.json({ success: true, record: item, ...payload })
 })
 
+// ==========================================
+// API Quản Lý Nghỉ Phép (Leave Management)
+// ==========================================
+
+type LeaveCollectionKey = 'leaveTypes' | 'leaveAllocations' | 'leaveApplications'
+
+function extractLeavePayload(ws?: StoredWorkspace | null) {
+  return {
+    leaveTypes: ws?.leaveTypes || [],
+    leaveAllocations: ws?.leaveAllocations || [],
+    leaveApplications: ws?.leaveApplications || [],
+  }
+}
+
+function saveAndBroadcastLeaveField(
+  id: string,
+  field: LeaveCollectionKey,
+  nextList: any[]
+) {
+  const ws = getWorkspaceById(id)
+  const active = findActiveRoom(id)
+  const targetId = ws?.id || active?.roomId || id
+
+  const updated = updateWorkspace(targetId, { [field]: nextList })
+  if (ws?.name && ws.name !== targetId) {
+    updateWorkspace(ws.name, { [field]: nextList })
+  }
+
+  const payload = extractLeavePayload(updated || ({ ...ws, [field]: nextList } as StoredWorkspace))
+  if (active && typeof active.broadcast === 'function') {
+    active.broadcast('LEAVE_DATA_UPDATED', payload)
+  }
+  return payload
+}
+
+function upsertLeaveArrayItem<T extends { id: string }>(
+  id: string,
+  field: LeaveCollectionKey,
+  item: T
+) {
+  const ws = getWorkspaceById(id)
+  const current = ((ws && (ws[field] as T[])) || []).slice()
+  const idx = current.findIndex((x) => x.id === item.id)
+  if (idx >= 0) {
+    current[idx] = item
+  } else {
+    current.push(item)
+  }
+  const payload = saveAndBroadcastLeaveField(id, field, current)
+  return { item, payload }
+}
+
+function deleteLeaveArrayItem(id: string, field: LeaveCollectionKey, itemId: string) {
+  const ws = getWorkspaceById(id)
+  const current = ((ws && (ws[field] as Array<{ id: string }>)) || []).slice()
+  const next = current.filter((x) => x.id !== itemId)
+  return saveAndBroadcastLeaveField(id, field, next)
+}
+
+// GET /api/workspaces/:id/leave-data
+app.get('/api/workspaces/:id/leave-data', (req, res) => {
+  const { id } = req.params
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  res.json({ success: true, ...extractLeavePayload(ws) })
+})
+
+// POST & DELETE Loại ngày nghỉ (Leave Types)
+app.post('/api/workspaces/:id/leave-types', (req, res) => {
+  const { id } = req.params
+  const { id: itemId, name, code, isPaid, color, description } = req.body
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ success: false, message: 'Tên loại ngày nghỉ là bắt buộc' })
+  }
+  const trimmedName = String(name).trim()
+  const dup = (ws.leaveTypes || []).find(
+    (lt) => lt.id !== itemId && lt.name.trim().toLowerCase() === trimmedName.toLowerCase()
+  )
+  if (dup) {
+    return res.status(409).json({ success: false, message: `Loại ngày nghỉ "${trimmedName}" đã tồn tại` })
+  }
+  const existing = itemId ? (ws.leaveTypes || []).find((lt) => lt.id === itemId) : undefined
+  const leaveType: LeaveType = {
+    id: itemId || `lt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: trimmedName,
+    code: code ? String(code).trim().toUpperCase() : '',
+    isPaid: isPaid !== false,
+    color: color || '#10b981',
+    description: description ? String(description).trim() : '',
+    createdAt: existing?.createdAt || Date.now(),
+  }
+  const { item, payload } = upsertLeaveArrayItem(id, 'leaveTypes', leaveType)
+  res.json({ success: true, leaveType: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/leave-types/:itemId', (req, res) => {
+  const { id, itemId } = req.params
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  const allocRef = (ws.leaveAllocations || []).find((a) => a.leaveTypeId === itemId)
+  if (allocRef) {
+    return res.status(409).json({
+      success: false,
+      message: 'Không thể xóa loại ngày nghỉ vì đang được sử dụng trong Thiết lập ngày nghỉ.',
+    })
+  }
+  const appRef = (ws.leaveApplications || []).find((a) => a.leaveTypeId === itemId)
+  if (appRef) {
+    return res.status(409).json({
+      success: false,
+      message: 'Không thể xóa loại ngày nghỉ vì đã có đơn xin nghỉ phép sử dụng loại này.',
+    })
+  }
+  const payload = deleteLeaveArrayItem(id, 'leaveTypes', itemId)
+  res.json({ success: true, ...payload })
+})
+
+// POST & DELETE Thiết lập ngày nghỉ (Leave Allocations)
+app.post('/api/workspaces/:id/leave-allocations', (req, res) => {
+  const { id } = req.params
+  const {
+    id: itemId,
+    companyId,
+    companyName,
+    departmentId,
+    departmentName,
+    leaveTypeId,
+    leaveTypeName,
+    totalDays,
+    periodUnit,
+    allowCarryForward,
+    allowEncashment,
+    fromDate,
+    toDate,
+    note,
+  } = req.body
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  if (!leaveTypeId) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn loại ngày nghỉ' })
+  }
+  const lt = (ws.leaveTypes || []).find((x) => x.id === leaveTypeId)
+  if (!lt) {
+    return res.status(400).json({ success: false, message: 'Loại ngày nghỉ không tồn tại' })
+  }
+  if (!fromDate || !toDate || String(fromDate) > String(toDate)) {
+    return res.status(400).json({ success: false, message: 'Khoảng thời gian áp dụng (Từ ngày - Đến ngày) không hợp lệ' })
+  }
+  const daysNum = Number(totalDays)
+  if (!Number.isFinite(daysNum) || daysNum <= 0) {
+    return res.status(400).json({ success: false, message: 'Số ngày nghỉ phải lớn hơn 0' })
+  }
+  const validUnits = ['week', 'month', 'quarter', 'year'] as const
+  const normalizedUnit = validUnits.includes(periodUnit) ? periodUnit : 'year'
+  const existing = itemId ? (ws.leaveAllocations || []).find((a) => a.id === itemId) : undefined
+  const allocation: LeaveAllocation = {
+    id: itemId || `la_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    companyId: companyId || undefined,
+    companyName: companyName || undefined,
+    departmentId: departmentId || undefined,
+    departmentName: departmentName || undefined,
+    leaveTypeId,
+    leaveTypeName: leaveTypeName || lt.name,
+    totalDays: daysNum,
+    periodUnit: normalizedUnit,
+    allowCarryForward: Boolean(allowCarryForward),
+    allowEncashment: Boolean(allowEncashment),
+    fromDate: String(fromDate),
+    toDate: String(toDate),
+    note: note ? String(note).trim() : '',
+    createdAt: existing?.createdAt || Date.now(),
+  }
+  const { item, payload } = upsertLeaveArrayItem(id, 'leaveAllocations', allocation)
+  res.json({ success: true, leaveAllocation: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/leave-allocations/:itemId', (req, res) => {
+  const { id, itemId } = req.params
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  const payload = deleteLeaveArrayItem(id, 'leaveAllocations', itemId)
+  res.json({ success: true, ...payload })
+})
+
+// POST & DELETE Đơn xin nghỉ phép (Leave Applications)
+app.post('/api/workspaces/:id/leave-applications', (req, res) => {
+  const { id } = req.params
+  const {
+    id: itemId,
+    userId,
+    userName,
+    companyId,
+    departmentId,
+    departmentName,
+    leaveTypeId,
+    leaveTypeName,
+    fromDate,
+    toDate,
+    totalDays,
+    reason,
+  } = req.body
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  if (!userId || !String(userId).trim()) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn nhân viên xin nghỉ' })
+  }
+  if (!leaveTypeId) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn loại ngày nghỉ' })
+  }
+  const lt = (ws.leaveTypes || []).find((x) => x.id === leaveTypeId)
+  if (!lt) {
+    return res.status(400).json({ success: false, message: 'Loại ngày nghỉ không tồn tại' })
+  }
+  if (!fromDate || !toDate || String(fromDate) > String(toDate)) {
+    return res.status(400).json({ success: false, message: 'Khoảng ngày nghỉ (Từ ngày - Đến ngày) không hợp lệ' })
+  }
+  const daysNum = Number(totalDays)
+  if (!Number.isFinite(daysNum) || daysNum <= 0) {
+    return res.status(400).json({ success: false, message: 'Số ngày nghỉ phải lớn hơn 0' })
+  }
+  if (!reason || !String(reason).trim()) {
+    return res.status(400).json({ success: false, message: 'Vui lòng nhập lý do xin nghỉ phép' })
+  }
+  const existing = itemId ? (ws.leaveApplications || []).find((a) => a.id === itemId) : undefined
+  if (existing && existing.status !== 'Pending') {
+    return res.status(409).json({
+      success: false,
+      message: 'Chỉ có thể chỉnh sửa đơn đang ở trạng thái Chờ duyệt.',
+    })
+  }
+  const application: LeaveApplication = {
+    id: itemId || `lapp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    userId: String(userId),
+    userName: userName ? String(userName).trim() : 'Nhân viên',
+    companyId: companyId || undefined,
+    departmentId: departmentId || undefined,
+    departmentName: departmentName || undefined,
+    leaveTypeId,
+    leaveTypeName: leaveTypeName || lt.name,
+    fromDate: String(fromDate),
+    toDate: String(toDate),
+    totalDays: daysNum,
+    reason: String(reason).trim(),
+    status: existing?.status || 'Pending',
+    approverId: existing?.approverId,
+    approverName: existing?.approverName,
+    approvalNote: existing?.approvalNote,
+    approvedAt: existing?.approvedAt,
+    createdAt: existing?.createdAt || Date.now(),
+  }
+  const { item, payload } = upsertLeaveArrayItem(id, 'leaveApplications', application)
+  res.json({ success: true, leaveApplication: item, ...payload })
+})
+
+app.post('/api/workspaces/:id/leave-applications/:itemId/review', (req, res) => {
+  const { id, itemId } = req.params
+  const { status, approverId, approverName, approvalNote } = req.body
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  if (status !== 'Approved' && status !== 'Rejected' && status !== 'Pending') {
+    return res.status(400).json({ success: false, message: 'Trạng thái duyệt không hợp lệ' })
+  }
+  const existing = (ws.leaveApplications || []).find((a) => a.id === itemId)
+  if (!existing) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy đơn xin nghỉ phép' })
+  }
+  const updatedApp: LeaveApplication = {
+    ...existing,
+    status,
+    approverId: approverId || existing.approverId,
+    approverName: approverName || existing.approverName || 'Quản lý',
+    approvalNote: approvalNote !== undefined ? String(approvalNote).trim() : existing.approvalNote,
+    approvedAt: status === 'Pending' ? undefined : Date.now(),
+  }
+  const { item, payload } = upsertLeaveArrayItem(id, 'leaveApplications', updatedApp)
+  res.json({ success: true, leaveApplication: item, ...payload })
+})
+
+app.delete('/api/workspaces/:id/leave-applications/:itemId', (req, res) => {
+  const { id, itemId } = req.params
+  const ws = getWorkspaceById(id)
+  if (!ws) {
+    return res.status(404).json({ success: false, message: 'Workspace không tồn tại' })
+  }
+  const payload = deleteLeaveArrayItem(id, 'leaveApplications', itemId)
+  res.json({ success: true, ...payload })
+})
+
 // API xóa Workspace lưu trữ
 const deleteWorkspaceHandler = async (req: express.Request, res: express.Response) => {
   const { id } = req.params
@@ -2617,6 +2924,9 @@ const WORKSPACE_COLLECTION_KEYS = new Set([
   'workShifts',
   'shiftAssignments',
   'attendanceRecords',
+  'leaveTypes',
+  'leaveAllocations',
+  'leaveApplications',
   'rooms',
   'furnitures',
   'chatHistory',
@@ -2683,6 +2993,16 @@ function broadcastWorkspaceLiveSync(ws: StoredWorkspace, collection: string) {
       workShifts: ws.workShifts || [],
       shiftAssignments: ws.shiftAssignments || [],
       attendanceRecords: ws.attendanceRecords || [],
+    })
+  } else if (
+    collection === 'leaveTypes' ||
+    collection === 'leaveAllocations' ||
+    collection === 'leaveApplications'
+  ) {
+    active.broadcast('LEAVE_DATA_UPDATED', {
+      leaveTypes: ws.leaveTypes || [],
+      leaveAllocations: ws.leaveAllocations || [],
+      leaveApplications: ws.leaveApplications || [],
     })
   } else if (
     collection === 'users' ||

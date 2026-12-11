@@ -6,6 +6,7 @@ import ProjectSidebar from './ProjectSidebar'
 import DocumentSidebar from './DocumentSidebar'
 import UtilitySidebar from './UtilitySidebar'
 import ShiftSidebar from './ShiftSidebar'
+import LeaveSidebar from './LeaveSidebar'
 import ErrorBoundary from './shared/ErrorBoundary'
 import { WorkspaceCompany, WorkspaceUser, WorkspaceProject, DEFAULT_COMPANY, DEFAULT_PROJECTS } from '../types/core'
 
@@ -63,6 +64,9 @@ export default function LeftSidebar() {
       </ErrorBoundary>
       <ErrorBoundary name="HRMS" compact>
         <ShiftSidebar users={users} />
+      </ErrorBoundary>
+      <ErrorBoundary name="Leave" compact>
+        <LeaveSidebar company={company} users={users} />
       </ErrorBoundary>
     </LeftSidebarContainer>
   )
